@@ -12,8 +12,10 @@ photos/*.jpg + *.yml ──► GitHub Actions ──► GitHub Pages   immagini 
 visitatore ──► /fotografia/ ──► legge manifest.json da GitHub Pages ──► mostra griglia e schede
 ```
 
-- Griglia a righe giustificate, filtro per tema, vista a schermo intero con didascalia e dati di
-  scatto, navigazione da tastiera e a gesti, link diretto a ogni foto, tema giorno/notte, italiano e inglese.
+- Su telefono una foto per riga a tutta larghezza con titolo e dati di scatto sotto; su schermi
+  grandi righe giustificate. Filtro per tema.
+- Visore a schermo intero sempre scuro: scorrimento con il dito, trascina in basso per chiudere,
+  tocco per nascondere i comandi, tastiera, link diretto a ogni foto, italiano e inglese.
 - Le immagini pubblicate non contengono metadati: i dati di scatto stanno in un file di testo accanto a ogni foto.
 - Cambiare host delle immagini richiede solo una variabile (`MEDIA_BASE_URL`).
 

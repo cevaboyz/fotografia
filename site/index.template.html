@@ -2,7 +2,7 @@
 <html lang="{{lang}}" class="no-js dark">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- No inline scripts or styles anywhere, so the policy needs no hashes and no 'unsafe-inline'. -->
     <meta http-equiv="content-security-policy" content="{{csp}}" />
     <title>{{pageTitle}}</title>
@@ -52,7 +52,7 @@
       <section class="wrap intro">
         <header class="section-head">
           <span class="label-term accent" aria-hidden="true">// 01</span>
-          <h1>{{heading}}</h1>
+          <h1 tabindex="-1">{{heading}}</h1>
           <span class="rule" aria-hidden="true"></span>
         </header>
         <p class="lead">{{lead}}</p>
@@ -72,6 +72,11 @@
         </div>
         <noscript><p class="status panel">{{noscript}}</p></noscript>
         <ul class="grid" data-grid></ul>
+        <div class="grid-end" data-end hidden>
+          <span class="label-term muted" data-end-text></span>
+          <span class="rule" aria-hidden="true"></span>
+          <button type="button" class="btn-term btn-ghost" data-top>↑ {{backToTop}}</button>
+        </div>
       </section>
     </main>
 
@@ -93,20 +98,28 @@
     </footer>
 
     <dialog class="lightbox" data-lightbox aria-label="{{lightboxLabel}}">
-      <div class="lb-top">
-        <span class="label-term accent" data-lb-counter aria-live="polite"></span>
-        <div class="lb-actions">
-          <button type="button" class="btn-term btn-ghost" data-lb-info aria-pressed="true" title="{{infoLabel}}">{{info}}</button>
-          <button type="button" class="btn-term btn-ghost" data-lb-close>{{closeKey}}</button>
-        </div>
-      </div>
-      <div class="lb-stage" data-lb-stage>
-        <button type="button" class="lb-nav lb-prev" data-lb-prev aria-label="{{prev}}"><span aria-hidden="true">‹</span></button>
+      <!-- Receives focus on open: arrow keys work at once and no control shows a focus ring unasked. -->
+      <div class="lb-stage" data-lb-stage tabindex="-1" autofocus>
         <figure class="lb-figure" data-lb-figure>
-          <p class="label-term muted lb-loading" aria-hidden="true">{{imageLoading}}</p>
           <picture data-lb-picture></picture>
         </figure>
-        <button type="button" class="lb-nav lb-next" data-lb-next aria-label="{{next}}"><span aria-hidden="true">›</span></button>
+        <!-- Pointer-only shortcuts over the photo edges; the real buttons are in the bar below. -->
+        <button type="button" class="lb-zone lb-zone-prev" data-lb-prev tabindex="-1" aria-hidden="true"><span>‹</span></button>
+        <button type="button" class="lb-zone lb-zone-next" data-lb-next tabindex="-1" aria-hidden="true"><span>›</span></button>
+        <p class="label-term lb-loading" data-lb-loading hidden>{{imageLoading}}</p>
+      </div>
+      <button type="button" class="lb-peek" data-lb-peek aria-expanded="false" title="{{infoLabel}}">
+        <span class="lb-peek-title" data-lb-peek-title></span>
+        <span class="label-term lb-peek-meta" data-lb-peek-meta></span>
+      </button>
+      <div class="lb-bar">
+        <button type="button" class="lb-step" data-lb-prev aria-label="{{prev}}"><span aria-hidden="true">‹</span></button>
+        <span class="label-term accent lb-counter" data-lb-counter aria-hidden="true"></span>
+        <button type="button" class="lb-step" data-lb-next aria-label="{{next}}"><span aria-hidden="true">›</span></button>
+        <span class="label-term muted lb-keys" aria-hidden="true">← → · i · esc</span>
+        <span class="lb-grow"></span>
+        <button type="button" class="btn-term btn-ghost" data-lb-info aria-pressed="true" title="{{infoLabel}}">{{info}}</button>
+        <button type="button" class="btn-term btn-ghost" data-lb-close>{{closeKey}}</button>
       </div>
       <aside class="lb-panel" data-lb-panel tabindex="0" aria-labelledby="lb-title">
         <p class="label-term accent lb-file" data-lb-file aria-hidden="true"></p>
@@ -115,6 +128,7 @@
         <dl class="lb-meta" data-lb-meta></dl>
         <ul class="lb-tags" data-lb-tags></ul>
       </aside>
+      <p class="sr-only" data-lb-live aria-live="polite"></p>
     </dialog>
 
     <script type="application/json" id="gallery-config">

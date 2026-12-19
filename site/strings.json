@@ -45,7 +45,9 @@
     "footerNote": "Le immagini sono caricate da GitHub Pages.",
     "footerHome": "Home",
     "footerPrivacy": "Privacy",
-    "footerNav": "Piè di pagina"
+    "footerNav": "Piè di pagina",
+    "backToTop": "inizio",
+    "photoOf": "Foto {n} di {total}: {title}"
   },
   "en": {
     "pageTitle": "Photography | Andrea Castagna",
@@ -93,6 +95,8 @@
     "footerNote": "Images are loaded from GitHub Pages.",
     "footerHome": "Home",
     "footerPrivacy": "Privacy",
-    "footerNav": "Footer"
+    "footerNav": "Footer",
+    "backToTop": "top",
+    "photoOf": "Photo {n} of {total}: {title}"
   }
 }
