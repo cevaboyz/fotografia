@@ -1,8 +1,5 @@
-# Copied to fotografia/.htaccess by the build. Every block is guarded, so a host without
-# one of these Apache modules simply ignores it instead of answering 500.
-
-# Never list the folder content.
-Options -Indexes
+# Copied to fotografia/.htaccess by the build. Every directive sits inside an <IfModule>
+# block, so a host without one of these Apache modules ignores it instead of answering 500.
 
 <IfModule mod_headers.c>
   Header set X-Content-Type-Options "nosniff"
@@ -22,9 +19,12 @@ Options -Indexes
 
 <IfModule mod_mime.c>
   AddType font/woff2 .woff2
-  AddDefaultCharset utf-8
+  AddCharset utf-8 .html .css .js
 </IfModule>
 
+# AddOutputFilterByType belongs to mod_filter on Apache 2.4, hence the double guard.
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json
+  <IfModule mod_filter.c>
+    AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json
+  </IfModule>
 </IfModule>

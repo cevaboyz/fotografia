@@ -34,12 +34,18 @@ su `main`: il resto è automatico. Dettagli in [docs/AGGIUNGERE-FOTO.md](docs/AG
 | --------------------- | ---------------------------------------------------------------------------- |
 | `npm run ingest -- …` | Prepara una o più foto: ridimensiona, toglie i metadati, crea il file `.yml` |
 | `npm run validate`    | Controlla `photos/` (metadati, testi, dimensioni)                            |
-| `npm run build`       | Genera `dist/site-pages` (per GitHub Pages) e `dist/site-ovh` (scheletro)    |
+| `npm run build`       | Genera `dist/site-pages`; in CI anche `dist/site-ovh` (lo scheletro)         |
 | `npm run serve`       | Anteprima locale su http://127.0.0.1:4173/                                   |
 | `npm test`            | Test unitari e della pipeline                                                |
 | `npm run build:demo`  | Galleria di prova con immagini sintetiche, usata dai test nel browser        |
+| `npm run serve:demo`  | Anteprima locale della galleria di prova                                     |
 | `npm run test:e2e`    | Test nel browser (griglia, scheda, accessibilità, sicurezza)                 |
 | `npm run check`       | Tutti i controlli in sequenza, come in CI                                    |
+
+In locale `npm run build` non conosce l'indirizzo pubblico delle immagini e salta lo scheletro: per
+generarlo aggiungi `-- --media-base-url https://<utente>.github.io/<repository>/`.
+
+`npm run test:e2e` richiede Chromium: la prima volta `npx playwright install chromium`.
 
 ## Documentazione
 

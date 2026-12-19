@@ -3,7 +3,7 @@
 //   dist/site-ovh/fotografia/ -> the light skeleton to upload to the personal site
 //
 // Usage: node scripts/build.js [--photos <dir>] [--out <dir>]
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -35,10 +35,12 @@ export function toManifestEntry(photo, derivatives) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { photos: { type: 'string' }, out: { type: 'string' } } });
+  const { values } = parseArgs({
+    options: { photos: { type: 'string' }, out: { type: 'string' }, 'media-base-url': { type: 'string' } },
+  });
   const config = await loadConfig();
   const photosDir = path.resolve(ROOT, values.photos ?? 'photos');
-  const outRoot = path.resolve(ROOT, values.out ?? 'dist');
+  const outRoot = path.resolve(ROOT, values.out || 'dist');
   const pagesDir = path.join(outRoot, 'site-pages');
   const ovhDir = path.join(outRoot, 'site-ovh', config.site.path.replace(/^\/|\/$/g, ''));
   const cacheDir = path.join(ROOT, '.cache', 'derivatives');
@@ -51,6 +53,15 @@ async function main() {
   }
   const photos = all.filter((photo) => !photo.hidden);
 
+  // The output folder is wiped before every build. Refuse to wipe anything that is not
+  // an earlier build (or empty), so a mistyped --out can never delete the repo or a home folder.
+  const existing = await readdir(outRoot).catch(() => []);
+  const foreign = existing.filter((name) => name !== 'site-pages' && name !== 'site-ovh');
+  if (foreign.length > 0) {
+    throw new Error(
+      `La cartella di output ${outRoot} contiene altri file (${foreign.slice(0, 3).join(', ')}): non la cancello. Scegli una cartella vuota con --out.`,
+    );
+  }
   await rm(outRoot, { recursive: true, force: true });
   await mkdir(pagesDir, { recursive: true });
 
@@ -73,7 +84,10 @@ async function main() {
   const year = String(new Date().getFullYear());
   await buildSite({ outDir: pagesDir, variant: 'pages', config, mediaBaseUrl: null, share: null, year });
 
-  const mediaBaseUrl = resolveMediaBaseUrl(config);
+  const mediaBaseUrl = resolveMediaBaseUrl(
+    config,
+    values['media-base-url'] ? { ...process.env, MEDIA_BASE_URL: values['media-base-url'] } : process.env,
+  );
   if (mediaBaseUrl) {
     await buildSite({ outDir: ovhDir, variant: 'ovh', config, mediaBaseUrl, share, year });
     const ovhBytes = await directorySize(ovhDir);

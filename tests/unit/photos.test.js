@@ -126,6 +126,8 @@ test('templates escape values and refuse unknown names', () => {
     '<p title="&quot;&gt;&lt;script&gt;"><b>ok</b></p>',
   );
   assert.throws(() => renderTemplate('{{missing}}', {}), /missing/);
+  // Braces inside an inserted value are text, not a second placeholder.
+  assert.equal(renderTemplate('{{{json}}}', { json: '{"x":"{{a}}"}', a: 'no' }), '{"x":"{{a}}"}');
   assert.equal(escapeHtml(`<a href='x'>&</a>`), '&lt;a href=&#39;x&#39;&gt;&amp;&lt;/a&gt;');
   assert.equal(jsonForScript({ x: '</script><!--' }).includes('<'), false);
   assert.deepEqual(JSON.parse(jsonForScript({ x: '</script>' })), { x: '</script>' });

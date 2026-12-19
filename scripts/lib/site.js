@@ -27,9 +27,10 @@ export function renderTemplate(template, values) {
     if (!(name in values)) throw new Error(`Template: valore mancante per "${name}"`);
     return values[name];
   };
-  return template
-    .replace(/\{\{\{(\w+)\}\}\}/g, (_, name) => String(lookup(name)))
-    .replace(/\{\{(\w+)\}\}/g, (_, name) => escapeHtml(lookup(name)));
+  // One pass: inserted text is never scanned again, so braces inside a value stay literal.
+  return template.replace(/\{\{\{(\w+)\}\}\}|\{\{(\w+)\}\}/g, (_, raw, escaped) =>
+    raw ? String(lookup(raw)) : escapeHtml(lookup(escaped)),
+  );
 }
 
 export function buildCsp({ siteOrigin, mediaOrigin }) {
@@ -77,7 +78,8 @@ export async function buildSite({ outDir, variant, config, mediaBaseUrl, share, 
   const { origin, path: sitePath, author } = config.site;
   const urls = { it: `${origin}${sitePath}`, en: `${origin}${sitePath}en/` };
   const mediaOrigin = mediaBaseUrl ? new URL(mediaBaseUrl).origin : null;
-  const shareUrl = share && mediaBaseUrl ? new URL(share.src, mediaBaseUrl).href : null;
+  // Always the same address (see buildShareImage): the skeleton keeps working when the cover photo changes.
+  const shareUrl = mediaBaseUrl ? new URL(share?.src ?? 'media/share.jpg', mediaBaseUrl).href : null;
 
   for (const lang of ['it', 'en']) {
     const t = strings[lang];

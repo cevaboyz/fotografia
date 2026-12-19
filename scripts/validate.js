@@ -1,5 +1,6 @@
 // Checks photos/ without building anything. Fast enough for the pre-commit hook.
 //   node scripts/validate.js [--photos <dir>]
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig, ROOT } from './lib/config.js';
@@ -9,6 +10,26 @@ const { values } = parseArgs({ options: { photos: { type: 'string' } } });
 try {
   const config = await loadConfig();
   const { photos, errors, warnings, totalBytes } = await loadPhotos(path.resolve(ROOT, values.photos ?? 'photos'), config);
+  // Images belong in photos/ only, where they are checked. Anything tracked or staged
+  // elsewhere (a camera file dropped in docs/, say) would be published unchecked.
+  if (!values.photos) {
+    let tracked = [];
+    try {
+      tracked = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+        cwd: ROOT,
+        encoding: 'utf8',
+      }).split('\0');
+    } catch {
+      // Not a git checkout (or git missing): nothing to compare against.
+    }
+    for (const file of tracked) {
+      if (/\.(jpe?g|png|webp|avif|heic|heif|tiff?|raf|dng|gif|bmp)$/i.test(file) && !/^photos\/[^/]+$/.test(file)) {
+        errors.push(
+          `${file}: le immagini sono ammesse solo in photos/ (dove vengono controllate). Spostala fuori dal repo o passala da "npm run ingest".`,
+        );
+      }
+    }
+  }
   for (const warning of warnings) console.warn(`avviso  ${warning}`);
   for (const error of errors) console.error(`errore  ${error}`);
   if (errors.length) {

@@ -5,9 +5,11 @@ import path from 'node:path';
 import sharp from 'sharp';
 import YAML from 'yaml';
 import { readEmbedded, normalizeTakenAt } from './exif.js';
+import { jpegExtras } from './jpeg.js';
 import { SLUG_PATTERN } from './slug.js';
 
 const IMAGE_EXT = /\.jpe?g$/i;
+const OS_NOISE = /^(\.DS_Store|Thumbs\.db|desktop\.ini|\._.*)$/i;
 const TOP_KEYS = ['title', 'alt', 'caption', 'location', 'tags', 'featured', 'hidden', 'order', 'exif'];
 const EXIF_KEYS = ['camera', 'lens', 'focal_length', 'focal_length_35', 'aperture', 'exposure_time', 'iso', 'taken_at', 'film_simulation'];
 const NUMERIC_EXIF = ['focal_length', 'focal_length_35', 'aperture', 'exposure_time', 'iso'];
@@ -128,9 +130,15 @@ export function sortPhotos(photos) {
 export async function loadPhotos(dir, config) {
   const errors = [];
   const warnings = [];
-  let entries = [];
+  const entries = [];
   try {
-    entries = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isFile()).map((e) => e.name);
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      // Files the operating system drops into folders; .gitignore keeps them out of the repo.
+      if (OS_NOISE.test(entry.name)) continue;
+      if (entry.isFile()) entries.push(entry.name);
+      // A sub-folder or link would escape every check below, so it is refused outright.
+      else errors.push(`${entry.name}: in photos/ non sono ammesse sottocartelle o collegamenti, solo file .jpg e .yml`);
+    }
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
@@ -199,6 +207,11 @@ export async function loadPhotos(dir, config) {
       fail(
         `lato lungo ${longEdge}px, il limite è ${config.images.sourceMaxEdge}px: nel repo pubblico vanno solo versioni ridotte. Ripassala da "npm run ingest".`,
       );
+    }
+    // Second, stricter look at the raw bytes: comments, previews, profiles, appended data.
+    const extras = jpegExtras(await readFile(filePath));
+    if (extras.length > 0) {
+      fail(`oltre all'immagine contiene: ${extras.join('; ')}. Ripassala da "npm run ingest", che lascia solo i pixel.`);
     }
     if (longEdge < 1200) warnings.push(`${file}: lato lungo ${longEdge}px, apparirà poco nitida a schermo intero`);
 

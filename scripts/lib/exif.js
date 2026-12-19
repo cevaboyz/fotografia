@@ -27,7 +27,8 @@ export function cameraName(make, model) {
   const niceMake = MAKES[mk.toLowerCase()] ?? mk;
   if (!md) return niceMake;
   const firstWord = mk.split(/\s+/)[0].toLowerCase();
-  if (firstWord && md.toLowerCase().startsWith(firstWord)) {
+  // Whole word only: "OM Digital Solutions" + "OM-1" must stay "OM System OM-1".
+  if (firstWord && md.toLowerCase().startsWith(`${firstWord} `)) {
     return `${niceMake} ${md.slice(firstWord.length).trim()}`.trim();
   }
   return `${niceMake} ${md}`.trim();

@@ -1,6 +1,6 @@
 // Turns each source JPEG into the responsive AVIF/WebP files the gallery serves.
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, readFile, writeFile, access } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, writeFile, access } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 
@@ -62,7 +62,10 @@ export async function buildDerivatives(photo, config, outDir, cacheDir) {
         // which is exactly what a public gallery wants (no GPS, no serial numbers).
         const pipeline = sharp(source).rotate().resize({ width: size.width, height: size.height, fit: 'fill' });
         const buffer = await encoder(pipeline, format, images).toBuffer();
-        await writeFile(cached, buffer);
+        // Write then rename: an interrupted build must never leave a truncated file under the final name.
+        const partial = `${cached}.${process.pid}.tmp`;
+        await writeFile(partial, buffer);
+        await rename(partial, cached);
       }
       await copyFile(cached, path.join(photoDir, name));
       bytes += (await readFile(cached)).length;
@@ -84,8 +87,9 @@ export async function buildShareImage(photo, outDir) {
     .resize({ width: 1200, height: 630, fit: 'cover', position: 'attention' })
     .jpeg({ quality: 82, mozjpeg: true })
     .toBuffer();
-  const hash = createHash('sha256').update(buffer).digest('hex').slice(0, 10);
-  const name = `share.${hash}.jpg`;
+  // Fixed name on purpose: its URL is written into the skeleton on the personal site, which is
+  // not re-uploaded when photos change. A hashed name would turn into a 404 at the next cover change.
+  const name = 'share.jpg';
   await mkdir(outDir, { recursive: true });
   await writeFile(path.join(outDir, name), buffer);
   return { src: `media/${name}`, bytes: buffer.length };

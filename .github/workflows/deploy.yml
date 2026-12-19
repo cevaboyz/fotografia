@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force_ovh:
+        description: Upload the skeleton to the personal site even if the pages look unchanged
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,6 +26,8 @@ jobs:
     needs: check
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      skeleton_changed: ${{ steps.skeleton.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +53,12 @@ jobs:
         run: npm run build
         env:
           MEDIA_BASE_URL: ${{ vars.MEDIA_BASE_URL }}
+
+      # Photo-only pushes leave the skeleton untouched: no need to touch the personal site then.
+      - name: Does the personal site need a new skeleton?
+        id: skeleton
+        if: vars.OVH_DEPLOY == 'true'
+        run: node scripts/skeleton-changed.js dist/site-ovh/fotografia
 
       - name: Package the GitHub Pages site (images, manifest, preview)
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -81,7 +94,7 @@ jobs:
   # the "ovh" environment, so no other job or workflow can read them.
   ovh:
     needs: [build, pages]
-    if: vars.OVH_DEPLOY == 'true'
+    if: vars.OVH_DEPLOY == 'true' && (needs.build.outputs.skeleton_changed == 'true' || inputs.force_ovh)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: ovh

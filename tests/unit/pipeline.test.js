@@ -1,7 +1,7 @@
 // Runs the real pipeline on synthetic photos: fixtures -> validation -> ingest -> build output.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm, cp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, cp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { before, after, test } from 'node:test';
@@ -10,6 +10,7 @@ import sharp from 'sharp';
 import YAML from 'yaml';
 import { loadConfig, ROOT } from '../../scripts/lib/config.js';
 import { readEmbedded } from '../../scripts/lib/exif.js';
+import { jpegExtras } from '../../scripts/lib/jpeg.js';
 import { loadPhotos } from '../../scripts/lib/photos.js';
 import { makeFixtures } from '../../scripts/make-fixtures.js';
 
@@ -149,7 +150,8 @@ test('the build publishes metadata-free images and a manifest that matches the f
     // Quotes are HTML-escaped inside the attribute; the browser decodes them.
     assert.match(html.replaceAll('&#39;', "'"), /connect-src 'self' https:\/\/media\.example\.test;/);
     assert.match(html, /content="index, follow"/);
-    assert.match(html, /og:image" content="https:\/\/media\.example\.test\/g\/media\/share\.[0-9a-f]+\.jpg"/);
+    // Stable address: the skeleton is not re-uploaded when the cover photo changes.
+    assert.match(html, /og:image" content="https:\/\/media\.example\.test\/g\/media\/share\.jpg"/);
     assert.equal(/<script(?![^>]*\bsrc=)(?![^>]*type="application\/json")/.test(html), false, 'no inline scripts');
     assert.equal(/\sstyle="/.test(html), false, 'no inline styles');
   }
@@ -162,6 +164,67 @@ test('the build publishes metadata-free images and a manifest that matches the f
     env: { ...process.env, MEDIA_BASE_URL: 'https://media.example.test/g/' },
   });
   assert.equal(await readFile(path.join(pages, 'manifest.json'), 'utf8'), before);
+});
+
+test('sub-folders, links and non-pixel JPEG content are refused; OS files are ignored', async () => {
+  const dir = path.join(tmp, 'sneaky');
+  await cp(fixtures.photos, dir, { recursive: true });
+  await mkdir(path.join(dir, '2026'));
+  await cp(path.join(fixtures.originals, 'alba-in-quota.jpg'), path.join(dir, '2026', 'con-gps.jpg'));
+  await writeFile(path.join(dir, '.DS_Store'), 'x');
+  await writeFile(path.join(dir, '._lago-verticale.jpg'), 'x');
+
+  const clean = await readFile(path.join(fixtures.photos, 'lago-verticale.jpg'));
+  const segment = (marker, payload) => {
+    const head = Buffer.alloc(4);
+    head.writeUInt8(0xff, 0);
+    head.writeUInt8(marker, 1);
+    head.writeUInt16BE(payload.length + 2, 2);
+    return Buffer.concat([head, Buffer.from(payload)]);
+  };
+  const inject = (extra) => Buffer.concat([clean.subarray(0, 2), extra, clean.subarray(2)]);
+  const variants = {
+    commento: [inject(segment(0xfe, 'Mario Rossi, via Roma 1')), /commento testuale/],
+    profilo: [inject(segment(0xe2, 'ICC_PROFILE\0xx')), /profilo colore/],
+    c2pa: [inject(segment(0xeb, 'JP\0\0manifest')), /APP11/],
+    coda: [Buffer.concat([clean, Buffer.from('anteprima nascosta')]), /dopo la fine dell'immagine/],
+  };
+  for (const [name, [bytes]] of Object.entries(variants)) {
+    await writeFile(path.join(dir, `${name}.jpg`), bytes);
+    await writeFile(path.join(dir, `${name}.yml`), 'title: x\nalt: y\n');
+  }
+  assert.deepEqual(jpegExtras(clean), []);
+
+  const { errors, photos } = await loadPhotos(dir, config);
+  const has = (pattern) =>
+    assert.ok(
+      errors.some((e) => pattern.test(e)),
+      `${pattern}\n${errors.join('\n')}`,
+    );
+  has(/^2026: in photos\/ non sono ammesse sottocartelle/);
+  for (const [name, [, pattern]] of Object.entries(variants)) has(new RegExp(`^${name}\\.jpg: .*${pattern.source}`));
+  assert.equal(
+    errors.some((e) => /DS_Store|\._lago/.test(e)),
+    false,
+  );
+  assert.equal(photos.length, 9); // every readable photo is still listed; errors are what blocks the build
+});
+
+test('ingest can clean a file that already sits in the photos folder', async () => {
+  const dir = path.join(tmp, 'inplace');
+  await mkdir(dir);
+  await cp(path.join(fixtures.originals, 'alba-in-quota.jpg'), path.join(dir, 'alba-in-quota.jpg'));
+  await run('node', ['scripts/ingest.js', path.join(dir, 'alba-in-quota.jpg'), '--out', dir], { cwd: ROOT });
+  assert.deepEqual(jpegExtras(await readFile(path.join(dir, 'alba-in-quota.jpg'))), []);
+  assert.equal((await readEmbedded(path.join(dir, 'alba-in-quota.jpg'))).hasGps, false);
+});
+
+test('the build refuses to wipe a folder that is not an earlier build', async () => {
+  const dir = path.join(tmp, 'precious');
+  await mkdir(dir);
+  await writeFile(path.join(dir, 'tesi.docx'), 'x');
+  await assert.rejects(run('node', ['scripts/build.js', '--photos', fixtures.photos, '--out', dir], { cwd: ROOT }), /non la cancello/);
+  assert.equal(await readFile(path.join(dir, 'tesi.docx'), 'utf8'), 'x');
 });
 
 test('a build with invalid photos fails and says why', async () => {

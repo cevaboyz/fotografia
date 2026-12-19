@@ -43,6 +43,8 @@ Pages entro 950 MB con avviso a 700 MB, cartella `photos/` entro 600 MB.
 
 - La pagina usa la stessa chiave `theme-override` del sito per il tema giorno/notte: la scelta
   fatta su una pagina vale anche sull'altra.
+- Verificato il 19 dicembre 2026 sul sito online: chiave del tema, service worker e pagine
+  `/privacy/` e `/en/privacy/` a cui punta il piè di pagina. Se il sito cambia, vanno ricontrollati.
 - Il service worker del sito tratta `/fotografia/` come una normale pagina HTML (prima la rete,
   poi la cache) e non intercetta le richieste verso altri domini: non servono modifiche.
 - La pagina ha una propria Content-Security-Policy in un tag `<meta>`, indipendente da quella del sito.
@@ -54,4 +56,8 @@ Pages entro 950 MB con avviso a 700 MB, cartella `photos/` entro 600 MB.
 - Se GitHub Pages non risponde, la pagina mostra un messaggio con un pulsante per riprovare.
 - GitHub Pages mette in cache i file per circa 10 minuti: una foto nuova può comparire con questo ritardo.
 - Le fotografie sono pubbliche e scaricabili: il limite di 2400 px è l'unica protezione.
+- I controlli settimanali si disattivano dopo 60 giorni senza attività nel repository (regola di
+  GitHub per i repository pubblici): vanno riattivati dalla scheda Actions.
+- L'immagine di anteprima dei link (`media/share.jpg`) ha un indirizzo fisso: dopo un cambio di
+  foto di copertina i social possono mostrare la vecchia finché la loro cache non scade.
 - `film_simulation` va scritta a mano: non è tra i dati standard letti dall'originale.

@@ -8,7 +8,7 @@
 //
 // The original is never modified. Doing this locally, before the first commit, is the
 // point: once a GPS position is in the history of a public repo it cannot be taken back.
-import { readdir, stat, writeFile, access, mkdir } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile, access, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -82,20 +82,26 @@ async function main() {
     if (!SLUG_PATTERN.test(slug)) throw new Error(`Nome non valido "${slug}": usa minuscole, numeri e trattini.`);
     const jpgPath = path.join(outDir, `${slug}.jpg`);
     const ymlPath = path.join(outDir, `${slug}.yml`);
-    if ((await exists(jpgPath)) && !values.force) {
+    // Cleaning a file that already sits in photos/ (what the validator asks for) needs no --force.
+    const inPlace = path.resolve(file) === jpgPath;
+    if ((await exists(jpgPath)) && !values.force && !inPlace) {
       console.warn(`salto   ${slug}: photos/${slug}.jpg esiste già (usa --force per sostituire l'immagine)`);
       continue;
     }
 
-    const { exif, hasGps } = await readEmbedded(file);
+    // Read once into memory, so input and output may be the same file.
+    const input = await readFile(file);
+    const { exif, hasGps } = await readEmbedded(input);
     const edge = config.images.sourceMaxEdge;
     // rotate() bakes in the EXIF orientation before the metadata is dropped;
     // sharp writes no metadata unless asked to, and converts to sRGB.
-    const { width, height, size } = await sharp(file)
+    const { data, info } = await sharp(input)
       .rotate()
       .resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 90, mozjpeg: true, chromaSubsampling: '4:4:4' })
-      .toFile(jpgPath);
+      .toBuffer({ resolveWithObject: true });
+    await writeFile(jpgPath, data);
+    const { width, height, size } = info;
 
     // Texts are never overwritten: --force replaces the image only.
     if (await exists(ymlPath)) {

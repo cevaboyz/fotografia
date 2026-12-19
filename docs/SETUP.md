@@ -8,6 +8,9 @@ sito, i passi 5-6 completano sicurezza e integrazione.
 Il repository deve essere **pubblico**: con il piano gratuito di GitHub, Pages è disponibile solo
 per i repository pubblici.
 
+La prima esecuzione del workflow **Deploy**, partita con il primo push su `main`, fallisce al job
+`pages`: è normale finché non completi il passo 2.
+
 ## 2. Attivare GitHub Pages
 
 **Settings → Pages → Build and deployment → Source: GitHub Actions.**
@@ -17,7 +20,8 @@ Poi **Actions → Deploy → Run workflow** (oppure un qualsiasi push su `main`)
 ## 3. Verificare l'anteprima
 
 A deploy finito, la copia di anteprima è su `https://<utente>.github.io/<repository>/`.
-È una copia completa e funzionante, non indicizzata dai motori di ricerca.
+È una copia completa e funzionante, non indicizzata dai motori di ricerca. All'inizio mostra le
+fotografie dimostrative presenti in `photos/` (vedi [LICENSE-PHOTOS.md](../LICENSE-PHOTOS.md)).
 
 ## 4. Pubblicare lo scheletro sul sito
 
@@ -29,8 +33,9 @@ Lo scheletro cambia solo quando cambia il codice della pagina, non quando si agg
 2. Nello zip c'è una cartella `fotografia/`. Caricala nella cartella radice del sito (su OVH di
    solito `www/`), in modo da ottenere `www/fotografia/index.html`. Controlla che venga caricato
    anche il file nascosto `.htaccess`.
-3. Usa una connessione cifrata: SFTP (porta 22) se è attivo sul tuo hosting, altrimenti FTP con
-   TLS esplicito. Il nome del server e lo stato di SFTP sono nella scheda **FTP - SSH** dell'hosting.
+3. Usa **SFTP** (porta 22). Server, utente e stato di SFTP sono nella scheda **FTP - SSH**
+   dell'hosting: se SFTP non è attivo, attivalo lì. Evita l'FTP semplice (porta 21): non è cifrato,
+   e la guida ufficiale OVH per l'hosting condiviso indica solo queste due modalità.
 4. Apri `https://www.andreacastagna.info/fotografia/`.
 
 Perché a mano: sul piano gratuito c'è un solo utente FTP, e la sua password dà accesso all'intero
@@ -38,11 +43,15 @@ sito. Finché lo scheletro cambia di rado, tenerla fuori da GitHub è la scelta 
 
 ### Modo B, automatico
 
-A ogni push su `main` il workflow carica lo scheletro, solo se è cambiato.
+A ogni push su `main` il workflow confronta le pagine appena generate con quelle online e carica
+lo scheletro solo se sono diverse: un push di sole fotografie non tocca il sito. Per forzare il
+caricamento (ad esempio dopo una modifica al solo `.htaccess`): **Actions → Deploy → Run workflow**
+con l'opzione _force_ovh_.
 
 1. **Settings → Environments → New environment**, nome `ovh`. In **Deployment branches and tags**
-   scegli _Selected branches_ e aggiungi `main`. Facoltativo ma consigliato: _Required reviewers_
-   con te stesso, così ogni caricamento attende un tuo clic.
+   scegli _Selected branches and tags_ e aggiungi `main`. Facoltativo: _Required reviewers_ con te
+   stesso, così ogni caricamento sul sito attende un tuo clic (succede solo quando lo scheletro è
+   cambiato; finché non rispondi, i deploy successivi restano in coda).
 2. Nell'environment `ovh`, **Environment secrets**:
 
    | Nome           | Valore                                                |
@@ -72,13 +81,21 @@ A ogni push su `main` il workflow carica lo scheletro, solo se è cambiato.
    `OVH_DEPLOY` = `true`.
 
 Lo script cancella dal server i file non più usati, ma solo dentro `…/fotografia`: rifiuta
-qualunque destinazione diversa. Il caricamento è stato provato con SFTP su un server di test; con
-il server OVH reale va verificato alla prima esecuzione, soprattutto la variante `ftps`.
+qualunque destinazione diversa. Il caricamento SFTP è stato provato contro un server di test
+(compresi chiave del server errata e password errata), non contro il server OVH reale: la prima
+esecuzione va seguita dal registro del workflow. La variante `ftps` non è stata provata.
 
 ### In entrambi i modi
 
 Quando la pagina è online imposta la variabile di repository `OVH_LIVE` = `true`: da quel momento
 la verifica settimanale e quella dopo ogni deploy controllano anche la pagina sul sito.
+
+Le variabili `OVH_DEPLOY`, `OVH_LIVE` e `MEDIA_BASE_URL` vanno create a livello di **repository**
+(Settings → Secrets and variables → Actions → Variables), non nell'environment `ovh`: sono lette
+anche da job che non usano quell'environment.
+
+Dopo 60 giorni senza attività nel repository GitHub disattiva i controlli settimanali
+(`Monitor` e `Security`): si riattivano da **Actions**, selezionando il workflow, oppure con un push.
 
 ## 5. Impostazioni di sicurezza del repository
 
@@ -104,9 +121,14 @@ Nel repository del sito, non in questo:
 ## Facoltativo: un dominio tuo per le immagini
 
 Per servire le immagini da un sottodominio (es. `media.tuodominio`) invece che da `github.io`:
-record DNS `CNAME` verso `<utente>.github.io`, dominio personalizzato in **Settings → Pages**, e
-variabile di repository `MEDIA_BASE_URL` con il nuovo indirizzo completo, barra finale compresa.
-Poi va ricaricato lo scheletro sul sito, perché contiene l'indirizzo delle immagini.
+
+1. crea il record DNS `CNAME` verso `<utente>.github.io` e la variabile di repository
+   `MEDIA_BASE_URL` con il nuovo indirizzo completo, barra finale compresa;
+2. salva il dominio personalizzato in **Settings → Pages**;
+3. lancia subito **Deploy** e carica il nuovo scheletro sul sito.
+
+Tra il passo 2 e il passo 3 la galleria sul sito non carica le foto: GitHub reindirizza il vecchio
+indirizzo al nuovo dominio, che lo scheletro vecchio non è autorizzato a contattare.
 
 ## Cambiare utente o nome del repository
 

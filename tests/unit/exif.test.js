@@ -15,6 +15,7 @@ test('cameraName tidies the maker and avoids repeating it', () => {
   assert.equal(cameraName('Canon', 'Canon EOS R6'), 'Canon EOS R6');
   assert.equal(cameraName('NIKON CORPORATION', 'NIKON Z 6'), 'Nikon Z 6');
   assert.equal(cameraName('Acme\0', ' Model 1 '), 'Acme Model 1');
+  assert.equal(cameraName('OM Digital Solutions', 'OM-1'), 'OM System OM-1');
   assert.equal(cameraName(undefined, undefined), undefined);
 });
 

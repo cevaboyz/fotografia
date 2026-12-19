@@ -12,14 +12,14 @@
     "ingest": "node scripts/ingest.js",
     "validate": "node scripts/validate.js",
     "build": "node scripts/build.js",
-    "build:demo": "node scripts/make-fixtures.js && node scripts/build.js --photos tests/fixtures/photos --out dist-demo",
+    "build:demo": "node scripts/make-fixtures.js && node scripts/build.js --photos tests/fixtures/photos --out dist-demo --media-base-url http://127.0.0.1:4173/",
     "serve": "node scripts/serve.js dist/site-pages",
     "serve:demo": "node scripts/serve.js dist-demo/site-pages",
     "lint": "eslint . && prettier --check . && html-validate \"dist/site-ovh/**/*.html\" \"dist/site-pages/**/*.html\"",
     "format": "prettier --write .",
     "test": "node --test \"tests/unit/*.test.js\"",
     "test:e2e": "playwright test",
-    "check": "npm run validate && npm run test && npm run build && npm run lint && npm run test:e2e",
+    "check": "npm run validate && npm run test && npm run build && npm run build:demo && npm run lint && npm run test:e2e",
     "prepare": "node scripts/install-hooks.js"
   },
   "dependencies": {

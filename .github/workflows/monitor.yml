@@ -1,8 +1,8 @@
 name: Monitor
 
 # Weekly check that the published gallery still works end to end. A failure sends the
-# usual GitHub notification email. Note: GitHub pauses scheduled workflows in a
-# repository with no activity for 60 days; it emails before doing so.
+# usual GitHub notification email. Note: GitHub disables scheduled workflows in a public
+# repository after 60 days without activity (re-enable from the Actions tab).
 on:
   schedule:
     - cron: '17 6 * * 1'

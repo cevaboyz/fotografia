@@ -9,6 +9,10 @@ const { lang, strings: t } = config;
 const mediaBase = new URL(config.mediaBase, document.baseURI);
 const HASH_PREFIX = '#foto=';
 const MANIFEST_TIMEOUT_MS = 15000;
+// Generous ceilings: a real manifest is a few hundred kB. They bound the work a broken or hostile one can cause.
+const MANIFEST_MAX_CHARS = 5_000_000;
+const MAX_PHOTOS = 1000;
+const MAX_SOURCES = 16;
 // British English gives day-month-year, the order used everywhere else on the site.
 const DATE_LOCALE = { it: 'it-IT', en: 'en-GB' };
 
@@ -31,6 +35,8 @@ const lb = {
   meta: $('[data-lb-meta]'),
   tags: $('[data-lb-tags]'),
   info: $('[data-lb-info]'),
+  prev: $('[data-lb-prev]'),
+  next: $('[data-lb-next]'),
 };
 
 /** All photos from the manifest, and the subset left after filtering (what the lightbox walks). */
@@ -49,7 +55,8 @@ function el(tag, className, text) {
 /** Picks the page language, falling back to Italian (always present). */
 const pick = (value) => (value && (value[lang] || value.it)) || '';
 
-const tagLabel = (tag) => config.tagLabels?.[tag]?.[lang] || tag;
+// Object.hasOwn: a tag called "constructor" must not pick up an inherited property.
+const tagLabel = (tag) => (Object.hasOwn(config.tagLabels ?? {}, tag) && config.tagLabels[tag]?.[lang]) || tag;
 
 /** Resolves a manifest path and refuses anything that would leave the media origin. */
 function mediaUrl(src) {
@@ -236,9 +243,15 @@ function renderLightbox() {
 
   lb.tags.replaceChildren(...(photo.tags ?? []).map((tag) => el('li', 'label-term', `#${tagLabel(tag)}`)));
 
+  // With a single photo there is nowhere to step to.
+  lb.prev.hidden = lb.next.hidden = visible.length < 2;
+
   lb.figure.classList.remove('is-loaded');
   const img = buildPicture(lb.picture, photo, { sizes: lightboxSizes(), alt: pick(photo.alt), eager: true });
-  const loaded = () => lb.figure.classList.add('is-loaded');
+  // isConnected: a slow image from a photo the visitor already left must not hide the loading text.
+  const loaded = () => {
+    if (img.isConnected) lb.figure.classList.add('is-loaded');
+  };
   img.addEventListener('load', loaded);
   img.addEventListener('error', loaded);
   if (img.complete) loaded();
@@ -250,7 +263,8 @@ function renderLightbox() {
   }
 }
 
-const hashId = () => (location.hash.startsWith(HASH_PREFIX) ? decodeURIComponent(location.hash.slice(HASH_PREFIX.length)) : null);
+// No decoding: valid ids are plain [a-z0-9-], anything else simply matches no photo.
+const hashId = () => (location.hash.startsWith(HASH_PREFIX) ? location.hash.slice(HASH_PREFIX.length) : null);
 
 /** Opens a photo from a user action: adds a history entry, so Back closes the lightbox. */
 function openPhoto(id) {
@@ -312,8 +326,8 @@ function bindLightbox() {
     openPhoto(link.closest('.tile').dataset.id);
   });
 
-  $('[data-lb-prev]').addEventListener('click', () => step(-1));
-  $('[data-lb-next]').addEventListener('click', () => step(1));
+  lb.prev.addEventListener('click', () => step(-1));
+  lb.next.addEventListener('click', () => step(1));
   $('[data-lb-close]').addEventListener('click', () => dialog.close());
   lb.info.addEventListener('click', toggleInfo);
 
@@ -342,10 +356,11 @@ function bindLightbox() {
   // Horizontal swipe on touch screens.
   let start = null;
   lb.stage.addEventListener('pointerdown', (event) => {
-    start = event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : null;
+    // A second finger means pinch-zoom, not a swipe.
+    start = event.pointerType === 'touch' && event.isPrimary ? { x: event.clientX, y: event.clientY } : null;
   });
   lb.stage.addEventListener('pointerup', (event) => {
-    if (!start) return;
+    if (!start || !event.isPrimary) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     start = null;
@@ -384,7 +399,7 @@ function bindTheme() {
 /** Every image of a photo must be a well-formed entry that stays on the media origin. */
 function hasSafeSources(photo) {
   const lists = ['avif', 'webp'].map((format) => photo.sources?.[format]).filter((list) => list != null);
-  if (lists.length === 0 || !lists.every((list) => Array.isArray(list) && list.length > 0)) return false;
+  if (lists.length === 0 || !lists.every((list) => Array.isArray(list) && list.length > 0 && list.length <= MAX_SOURCES)) return false;
   try {
     return lists.flat().every((item) => typeof item.src === 'string' && item.w > 0 && item.h > 0 && Boolean(mediaUrl(item.src)));
   } catch {
@@ -404,13 +419,44 @@ function isValidPhoto(photo) {
   );
 }
 
+const isText = (value) => typeof value === 'string';
+const textMap = (value) =>
+  value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([, text]) => isText(text))) : {};
+
+/** Keeps only fields of the expected type, so rendering code can rely on strings being strings. */
+function cleanPhoto(photo) {
+  return {
+    id: photo.id,
+    width: photo.width,
+    height: photo.height,
+    sources: photo.sources,
+    lqip: isText(photo.lqip) && photo.lqip.length < 8000 ? photo.lqip : undefined,
+    title: textMap(photo.title),
+    alt: textMap(photo.alt),
+    caption: textMap(photo.caption),
+    exif: textMap(photo.exif),
+    location: isText(photo.location) ? photo.location : '',
+    tags: Array.isArray(photo.tags) ? photo.tags.filter(isText).slice(0, 20) : [],
+    takenAt: isText(photo.takenAt) ? photo.takenAt : undefined,
+  };
+}
+
 async function fetchManifest() {
   const url = new URL('manifest.json', mediaBase);
-  const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS) });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const data = await response.json();
-  if (data?.schema !== 1 || !Array.isArray(data.photos)) throw new Error('Unsupported manifest');
-  return data.photos.filter(isValidPhoto);
+  // AbortSignal.timeout is missing in Safari 15: fall back to a plain controller.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), MANIFEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { credentials: 'omit', signal: controller.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const text = await response.text();
+    if (text.length > MANIFEST_MAX_CHARS) throw new Error('Manifest too large');
+    const data = JSON.parse(text);
+    if (data?.schema !== 1 || !Array.isArray(data.photos)) throw new Error('Unsupported manifest');
+    return data.photos.slice(0, MAX_PHOTOS).filter(isValidPhoto).map(cleanPhoto);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function load() {
