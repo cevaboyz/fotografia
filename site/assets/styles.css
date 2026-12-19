@@ -150,7 +150,8 @@ a {
   width: 100%;
   max-width: 72rem;
   margin-inline: auto;
-  padding-inline: 1rem;
+  /* env(): keeps content clear of the notch when the phone is held sideways. */
+  padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
 }
 @media (min-width: 40rem) {
   .wrap {
@@ -198,12 +199,31 @@ a {
   border-radius: 0;
   cursor: pointer;
 }
-/* Terminal-style brackets, added in CSS so screen readers get the plain label. */
+/* Terminal-style brackets. The second declaration gives them an empty spoken form, so
+   screen readers announce "info" and not "[ info ]"; older browsers keep the first one. */
 .btn-term::before {
   content: '[';
+  content: '[' / '';
 }
 .btn-term::after {
   content: ']';
+  content: ']' / '';
+}
+/* Fingers need a bigger target than a mouse pointer. */
+@media (pointer: coarse) {
+  .btn-term {
+    min-height: 2.75rem;
+    padding-inline: 0.8rem;
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .btn-term:hover,
 .btn-term[aria-pressed='true'] {
@@ -289,25 +309,28 @@ a {
 
 /* Sections */
 .intro {
-  padding-block: 3rem 1rem;
+  padding-block: 1.5rem 0.25rem;
 }
 .gallery {
-  padding-block: 2rem 4rem;
+  padding-block: 1rem 3rem;
+  /* Reserves the space before the photos arrive, so the footer does not jump down when they do. */
+  min-height: 100dvh;
 }
 .section-head {
   display: flex;
   align-items: flex-end;
   gap: 1rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 0.9rem;
 }
 .section-head .label-term {
   padding-bottom: 0.4rem;
 }
 .section-head h1 {
-  font-size: clamp(1.9rem, 5vw, 2.75rem);
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
+  outline: none; /* focused only by the "back to top" button, as a landing point */
 }
 .section-head h2 {
-  font-size: clamp(1.4rem, 3.5vw, 1.875rem);
+  font-size: clamp(1.25rem, 3.5vw, 1.875rem);
 }
 .rule {
   flex: 1;
@@ -317,17 +340,55 @@ a {
 }
 .lead {
   max-width: 44rem;
+  font-size: 0.92rem;
+  color: var(--muted);
 }
 .stats {
-  margin-top: 1rem;
+  margin-top: 0.75rem;
   min-height: 1.2em;
 }
+@media (min-width: 40rem) {
+  .intro {
+    padding-block: 2.5rem 0.75rem;
+  }
+  .gallery {
+    padding-block: 1.5rem 4rem;
+  }
+  .section-head {
+    margin-bottom: 1.25rem;
+  }
+  .lead {
+    font-size: 1rem;
+  }
+}
 
+/* Filters: one line that scrolls sideways on phones (a cut-off button hints at more),
+   wrapping rows where there is room. */
 .filters {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.5rem;
-  margin-bottom: 1.25rem;
+  margin: 0 -1rem 1rem;
+  padding: 2px 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 1rem;
+}
+.filters::-webkit-scrollbar {
+  display: none;
+}
+.filters .btn-term {
+  flex: none;
+  white-space: nowrap;
+  scroll-snap-align: start;
+}
+@media (min-width: 40rem) {
+  .filters {
+    flex-wrap: wrap;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    overflow: visible;
+  }
 }
 .status {
   display: flex;
@@ -339,96 +400,169 @@ a {
   color: var(--muted);
 }
 
-/* Grid: rows of equal height, each tile as wide as its aspect ratio asks.
-   --ar (width / height) is set per tile from the manifest. */
+/* Grid. Phones: one photo per row, edge to edge. Wider screens: rows that fill the width
+   exactly, computed in app.js (--w and --h per tile); until then a flexible fallback. */
 .grid {
-  --row: 11rem;
+  --row-px: 250;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 0;
+  align-items: flex-start;
+  gap: 1.25rem 0;
+  margin: 0 -1rem;
   padding: 0;
   list-style: none;
 }
-@media (min-width: 40rem) {
-  .grid {
-    --row: 15rem;
-  }
-}
-@media (min-width: 64rem) {
-  .grid {
-    --row: 18rem;
-  }
-}
-/* Absorbs the leftover space so the last row is not stretched out of proportion. */
-.grid::after {
-  content: '';
-  flex-grow: 1000000;
-}
 .tile {
   position: relative;
-  flex-grow: calc(var(--ar, 1.5) * 100);
-  flex-basis: calc(var(--ar, 1.5) * var(--row));
-  /* Cap the growth: a portrait left alone in a row must not be blown up to the full width. */
-  max-width: min(100%, calc(var(--ar, 1.5) * var(--row) * 1.6));
-  overflow: hidden;
-  border: 1px solid var(--line);
-  background-color: var(--surface-solid);
-  background-size: cover;
-  background-position: center;
-}
-.tile:hover,
-.tile:focus-within {
-  border-color: var(--accent);
+  flex: 0 0 100%;
+  min-width: 0;
 }
 .tile a {
   display: block;
-  height: 100%;
   color: inherit;
   text-decoration: none;
 }
 .tile a:focus-visible {
-  outline-offset: -3px;
+  outline: none; /* drawn on the frame instead, where it hugs the photo */
+}
+.tile-frame {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  /* A tall portrait is trimmed to 4:5 here so it never takes more than a screen; the viewer shows it whole. */
+  aspect-ratio: max(0.8, var(--ar, 1.5));
+  background-color: var(--surface-solid);
+  background-size: cover;
+  background-position: center;
+}
+.tile a:focus-visible .tile-frame {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tile picture {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .tile img {
   display: block;
   width: 100%;
   height: 100%;
-  aspect-ratio: var(--ar, 1.5);
   object-fit: cover;
   opacity: 0;
-  transition: opacity 0.4s ease-out;
+  transition:
+    opacity 0.4s ease-out,
+    transform 0.6s ease-out;
 }
 .tile img.is-loaded {
   opacity: 1;
 }
+/* Caption under the photo: number, title, shooting data. Nothing printed on the image. */
 .tile-caption {
-  position: absolute;
-  inset: auto 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 2rem 0.75rem 0.6rem;
-  color: #e6fff6;
-  /* Dark enough behind the text to stay readable over a bright photo. */
-  background: linear-gradient(to top, #060914f2 0%, #060914d9 60%, #06091400 100%);
-  opacity: 0;
-  transition: opacity 0.2s ease-out;
-  pointer-events: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.5rem 1rem 0;
 }
-.tile:hover .tile-caption,
-.tile:focus-within .tile-caption {
-  opacity: 1;
+.tile-index {
+  color: var(--accent);
 }
 .tile-title {
+  overflow: hidden;
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 0.95rem;
-  line-height: 1.25;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tile-meta {
-  color: #00ffa3;
+  grid-column: 2;
+  overflow: hidden;
   font-size: 0.65rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid.is-fresh .tile {
+  animation: tile-in 0.5s ease-out both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (min-width: 40rem) {
+  .grid {
+    gap: 0.75rem;
+    margin: 0;
+  }
+  .tile {
+    flex: calc(var(--ar, 1.5) * 100) 1 calc(var(--ar, 1.5) * 15rem);
+  }
+  .tile-frame {
+    aspect-ratio: var(--ar, 1.5);
+  }
+  .grid.is-justified .tile {
+    flex: 0 0 auto;
+    width: var(--w);
+  }
+  .grid.is-justified .tile-frame {
+    height: var(--h);
+    aspect-ratio: auto;
+  }
+  .tile-caption {
+    padding-inline: 0;
+  }
+}
+@media (min-width: 64rem) {
+  .grid {
+    --row-px: 310;
+  }
+}
+
+/* With a mouse the caption stays out of the way and appears over the photo on hover. */
+@media (min-width: 40rem) and (hover: hover) {
+  .tile-caption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 2.5rem 0.75rem 0.6rem;
+    color: #e6fff6;
+    /* Dark enough behind the text to stay readable over a bright photo. */
+    background: linear-gradient(to top, #060914f2 0%, #060914d9 55%, #06091400 100%);
+    opacity: 0;
+    transition: opacity 0.2s ease-out;
+    pointer-events: none;
+  }
+  .tile-index,
+  .tile-meta {
+    color: #00ffa3;
+  }
+  .tile a:hover .tile-caption,
+  .tile a:focus-visible .tile-caption {
+    opacity: 1;
+  }
+  .tile a:hover .tile-frame {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
+  .tile a:hover img {
+    transform: scale(1.02);
+  }
+}
+
+.grid-end {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+.grid-end .rule {
+  margin: 0;
 }
 
 /* Footer */
@@ -466,8 +600,19 @@ a {
   border-top: 1px solid var(--line-soft);
 }
 
-/* Lightbox: a native <dialog>, so focus trapping and Esc come from the browser. */
+/* Lightbox: a native <dialog>, so focus trapping and Esc come from the browser.
+   It is a darkroom in both themes: a bright surround flattens a photograph. */
 .lightbox {
+  --bg: #060914;
+  --surface: #060914d6;
+  --surface-solid: #0b1022;
+  --fg: #e6fff6;
+  --muted: #9db4ad;
+  --line: #2e3470;
+  --line-soft: #2e347099;
+  --accent: #00ffa3;
+  --on-accent: #060914;
+  color-scheme: dark;
   width: 100vw;
   height: 100dvh;
   max-width: none;
@@ -479,58 +624,50 @@ a {
   background: var(--bg);
   overflow: hidden;
 }
+.lightbox::backdrop {
+  background: #060914;
+}
+/* Phones: photo on top, then title line, then the control bar under the thumb. */
 .lightbox[open] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  animation: lb-in 0.18s ease-out;
 }
-.lightbox::backdrop {
-  background: var(--bg);
-}
-.lb-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.6rem 1rem;
-  border-bottom: 1px solid var(--line);
-}
-.lb-actions {
-  display: flex;
-  gap: 0.5rem;
+@keyframes lb-in {
+  from {
+    opacity: 0;
+  }
 }
 .lb-stage {
   position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  min-height: 0;
-  touch-action: pan-y pinch-zoom;
-}
-.lb-prev {
+  grid-row: 1;
   grid-column: 1;
-}
-.lb-next {
-  grid-column: 3;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  outline: none;
+  /* Dragging is handled in app.js (swipe, pull down to close); two fingers still zoom. */
+  touch-action: pinch-zoom;
 }
 .lb-figure {
-  /* Pinned to the middle track, so it stays centred when the arrows are hidden. */
-  grid-column: 2;
-  grid-row: 1;
-  position: relative;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
+  display: grid;
+  place-items: center;
   margin: 0;
-  padding: 0.75rem 0;
 }
+/* Sized in app.js to the largest box of the photo's proportions that fits the stage;
+   its background is the blurred preview, shown until the real image has loaded. */
 .lb-figure picture {
+  position: relative;
   display: block;
-  width: 100%;
-  height: 100%;
+  background-size: cover;
+  background-position: center;
 }
 .lb-figure img {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -542,39 +679,122 @@ a {
 }
 .lb-loading {
   position: absolute;
-  inset: 50% 0 auto;
-  text-align: center;
-  transform: translateY(-50%);
+  left: 1rem;
+  bottom: 0.75rem;
+  margin: 0;
+  color: var(--muted);
 }
-.lb-figure.is-loaded .lb-loading {
+.lb-zone {
   display: none;
 }
-.lb-nav {
+/* Title and shooting data in one tap-able line; opens the full sheet. */
+.lb-peek {
+  grid-row: 2;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem max(1rem, env(safe-area-inset-right)) 0.6rem max(1rem, env(safe-area-inset-left));
+  font: inherit;
+  text-align: left;
+  color: var(--fg);
+  background: var(--surface-solid);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  cursor: pointer;
+}
+.lb-peek:focus-visible {
+  outline-offset: -2px;
+}
+.lb-peek-title {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-peek-meta {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--accent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-peek-meta:empty {
+  display: none;
+}
+.lightbox:not(.is-info-hidden) .lb-peek {
+  display: none;
+}
+.lb-bar {
+  grid-row: 3;
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem max(1rem, env(safe-area-inset-right)) calc(0.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.lb-step {
   width: 2.75rem;
-  height: 4rem;
-  margin: 0 0.25rem;
+  height: 2.75rem;
+  padding: 0 0 0.2rem;
   font-family: var(--font-mono);
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   line-height: 1;
   color: var(--fg);
-  background: var(--surface);
+  background: none;
   border: 1px solid var(--line);
   border-radius: 0;
   cursor: pointer;
 }
-.lb-nav:hover {
+.lb-step:hover {
   color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
 }
+.lb-counter {
+  min-width: 4.4rem;
+  text-align: center;
+}
+.lb-keys {
+  display: none;
+}
+.lb-grow {
+  flex: 1;
+}
+/* The details open as a sheet over the lower part of the photo, which keeps its place and size. */
 .lb-panel {
-  max-height: 42dvh;
-  padding: 1rem;
+  grid-row: 1 / 3;
+  grid-column: 1;
+  align-self: end;
+  z-index: 2;
+  /* Tall enough to read, but never so tall that it covers a landscape (3:2) photo sitting above it. */
+  max-height: max(40dvh, calc(100dvh - 66.7vw - 4.5rem));
+  padding: 1rem max(1rem, env(safe-area-inset-right)) 1.25rem max(1rem, env(safe-area-inset-left));
   overflow-y: auto;
   border-top: 1px solid var(--line);
   background: var(--surface-solid);
 }
 .lightbox.is-info-hidden .lb-panel {
+  display: none;
+}
+/* While the sheet is open the photo sits at the top of the stage, clear of it. */
+.lightbox:not(.is-info-hidden, .is-immersive) .lb-stage {
+  align-items: start;
+}
+/* A tap on the photo clears the stage of everything else. */
+.lightbox.is-immersive .lb-bar,
+.lightbox.is-immersive .lb-peek,
+.lightbox.is-immersive .lb-panel {
   display: none;
 }
 .lb-file {
@@ -597,22 +817,25 @@ a {
 }
 .lb-meta {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.35rem 1rem;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
   margin: 1rem 0 0;
-  padding-top: 1rem;
   border-top: 1px solid var(--line-soft);
   font-size: 0.85rem;
 }
+.lb-meta dt,
+.lb-meta dd {
+  margin: 0;
+  padding: 0.4rem 0;
+  border-bottom: 1px dotted var(--line-soft);
+}
 .lb-meta dt {
+  padding-top: 0.55rem;
   font-size: 0.68rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
-  padding-top: 0.15rem;
 }
 .lb-meta dd {
-  margin: 0;
   overflow-wrap: anywhere;
 }
 .lb-tags {
@@ -624,35 +847,152 @@ a {
   list-style: none;
   color: var(--accent);
 }
+
+/* Phone held sideways: height is scarce, so the details go beside the photo and the title line goes. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .lightbox[open] {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .lightbox:is(.is-info-hidden, .is-immersive)[open] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lb-peek {
+    display: none;
+  }
+  .lightbox:not(.is-info-hidden, .is-immersive) .lb-stage {
+    align-items: center;
+  }
+  .lb-bar {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding-block: 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+  }
+  .lb-panel {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: stretch;
+    max-height: none;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+
+/* Large screens: bar on top, photo with some air around it, details in a side column. */
 @media (min-width: 60rem) {
   .lightbox[open] {
     grid-template-columns: minmax(0, 1fr) 22rem;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
-  .lightbox.is-info-hidden[open] {
+  .lightbox:is(.is-info-hidden, .is-immersive)[open] {
     grid-template-columns: minmax(0, 1fr);
   }
-  .lb-top {
+  .lb-bar {
+    grid-row: 1;
     grid-column: 1 / -1;
+    padding-block: 0.5rem;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .lb-stage,
+  .lightbox:not(.is-info-hidden, .is-immersive) .lb-stage {
+    grid-row: 2;
+    align-items: center;
+    padding: 1.5rem;
+  }
+  .lb-peek {
+    grid-row: 3;
+    padding-inline: 1.5rem;
   }
   .lb-panel {
+    grid-row: 2 / 4;
+    grid-column: 2;
+    align-self: stretch;
     max-height: none;
     padding: 1.5rem;
     border-top: 0;
     border-left: 1px solid var(--line);
   }
-  .lb-nav {
-    margin: 0 0.75rem;
+  .lb-step {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}
+
+/* Mouse users also get the whole left and right edge of the photo as previous/next. */
+@media (hover: hover) and (pointer: fine) {
+  .lb-zone {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    width: 18%;
+    min-width: 4rem;
+    padding: 0 1rem;
+    font-family: var(--font-mono);
+    font-size: 2rem;
+    line-height: 1;
+    color: #e6fff6;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s ease-out;
+  }
+  .lb-zone span {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 4rem;
+    padding-bottom: 0.25rem;
+    background: #060914b3;
+    border: 1px solid #2e3470;
+  }
+  .lb-zone-prev {
+    left: 0;
+    justify-content: flex-start;
+  }
+  .lb-zone-next {
+    right: 0;
+    justify-content: flex-end;
+  }
+  .lb-zone:hover {
+    opacity: 1;
+  }
+  .lb-zone[hidden] {
+    display: none;
+  }
+  .lb-keys {
+    display: inline;
+    margin-left: 0.75rem;
+  }
+}
+
+/* Very narrow phones: the theme button keeps its icon and drops the word. */
+@media (max-width: 26rem) {
+  .actions [data-theme-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .caret {
+  .caret,
+  .grid.is-fresh .tile,
+  .lightbox[open] {
     animation: none;
   }
   .tile img,
   .tile-caption,
-  .lb-figure img {
+  .lb-figure img,
+  .lb-zone {
     transition: none;
+  }
+  .tile a:hover img {
+    transform: none;
   }
 }

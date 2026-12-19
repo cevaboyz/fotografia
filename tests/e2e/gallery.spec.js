@@ -139,6 +139,8 @@ for (const [name, url] of [
 
     for (const theme of ['dark', 'light']) {
       test(`has no accessibility violations (${theme})`, async ({ page }) => {
+        // Colours are measured at rest, not halfway through a fade.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.addInitScript((mode) => {
           localStorage.setItem('theme-override', JSON.stringify({ mode, until: Date.now() + 3600000 }));
         }, theme);
@@ -154,6 +156,195 @@ for (const [name, url] of [
     }
   });
 }
+
+test.describe('layout and gestures', () => {
+  /** Sends a one-finger drag as real pointer events, the way a phone does. */
+  async function drag(page, from, to, { steps = 6, hold = 20 } = {}) {
+    await page.evaluate(
+      async ({ from, to, steps, hold }) => {
+        const stage = document.querySelector('[data-lb-stage]');
+        const fire = (type, x, y) =>
+          stage.dispatchEvent(
+            new PointerEvent(type, { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: x, clientY: y, bubbles: true }),
+          );
+        fire('pointerdown', from.x, from.y);
+        for (let i = 1; i <= steps; i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, hold));
+          fire('pointermove', from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
+        }
+        fire('pointerup', to.x, to.y);
+      },
+      { from, to, steps, hold },
+    );
+  }
+
+  test('rows fill the width exactly and images ask for a sensible size', async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // measure the final positions, not the reveal animation
+    await page.goto(PAGES_URL);
+    await expect(tiles(page)).toHaveCount(5);
+    const boxes = await tiles(page).evaluateAll((items) =>
+      items.map((item) => {
+        const frame = item.querySelector('.tile-frame').getBoundingClientRect();
+        return {
+          left: Math.round(frame.left),
+          right: Math.round(frame.right),
+          top: Math.round(frame.top),
+          height: Math.round(frame.height),
+        };
+      }),
+    );
+    const grid = await page.locator('[data-grid]').boundingBox();
+    if (isMobile) {
+      // One photo per row, edge to edge.
+      for (const box of boxes) {
+        expect(box.left).toBe(0);
+        expect(box.right).toBe(page.viewportSize().width);
+      }
+    } else {
+      const rows = Map.groupBy(boxes, (box) => box.top);
+      expect(rows.size).toBeGreaterThan(1);
+      const all = [...rows.values()];
+      for (const row of all.slice(0, -1)) {
+        expect(row[0].left).toBe(Math.round(grid.x));
+        expect(row.at(-1).right).toBe(Math.round(grid.x + grid.width));
+        expect(new Set(row.map((box) => box.height)).size).toBe(1);
+      }
+    }
+    // The size hint is the real drawn width (capped at two device pixels per CSS pixel), not a guess.
+    const hint = await tiles(page).first().locator('source').first().getAttribute('sizes');
+    expect(hint).toMatch(/^\d+px$/);
+    const drawn = (await tiles(page).first().locator('.tile-frame').boundingBox()).width;
+    expect(Number.parseInt(hint, 10)).toBeLessThanOrEqual(Math.ceil(drawn) + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test('titles and shooting data are readable without hovering on touch screens', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch layout');
+    await page.goto(PAGES_URL);
+    const caption = tiles(page).first().locator('.tile-caption');
+    await expect(caption).toBeVisible();
+    await expect(caption).toContainText('Alba in quota');
+    await expect(caption).toContainText('23 mm · f/8 · 1/250 s · ISO 125');
+    const frame = await tiles(page).first().locator('.tile-frame').boundingBox();
+    const text = await caption.boundingBox();
+    expect(text.y).toBeGreaterThanOrEqual(frame.y + frame.height - 1); // under the photo, not on it
+  });
+
+  test('the viewer is a darkroom in the light theme too, and the photo uses the available width', async ({ page, isMobile }) => {
+    await page.addInitScript(() => localStorage.setItem('theme-override', JSON.stringify({ mode: 'light', until: Date.now() + 3600000 })));
+    await page.goto(`${PAGES_URL}#foto=cresta-panoramica`);
+    await expect(dialog(page)).toBeVisible();
+    await expect(page.locator('[data-lb-picture] img')).toHaveClass(/is-loaded/);
+    expect(await dialog(page).evaluate((node) => getComputedStyle(node).backgroundColor)).toBe('rgb(6, 9, 20)');
+    const picture = await page.locator('[data-lb-picture]').boundingBox();
+    const stage = await page.locator('[data-lb-stage]').boundingBox();
+    // A 3:1 panorama is limited by width: it must span the stage (minus its padding on large screens).
+    expect(picture.width).toBeGreaterThanOrEqual(stage.width - (isMobile ? 1 : 49));
+    expect(picture.width / picture.height).toBeCloseTo(3, 1);
+    // The blurred preview is in place behind the image.
+    expect(await page.locator('[data-lb-picture]').evaluate((node) => node.style.backgroundImage)).toContain('data:image/webp;base64,');
+    // Title and data are on screen even with the details closed.
+    if (isMobile) await expect(page.locator('[data-lb-peek]')).toContainText('Cresta panoramica');
+  });
+
+  test('controls are large enough for a finger', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch layout');
+    await page.goto(`${PAGES_URL}#foto=alba-in-quota`);
+    await expect(dialog(page)).toBeVisible();
+    for (const selector of ['.lb-bar [data-lb-prev]', '.lb-bar [data-lb-next]', '[data-lb-info]', '[data-lb-close]', '[data-lb-peek]']) {
+      const box = await page.locator(selector).boundingBox();
+      expect(box.height, selector).toBeGreaterThanOrEqual(44);
+    }
+    await page.locator('[data-lb-close]').click();
+    for (const selector of ['[data-filters] button >> nth=0', 'header a[hreflang]', '[data-theme-toggle]', '[data-top]']) {
+      const box = await page.locator(selector).boundingBox();
+      expect(box.height, selector).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('swipe steps, pull down closes, tap hides the controls', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch gestures');
+    await page.goto(PAGES_URL);
+    await tiles(page).first().locator('a').click();
+    await expect(page.locator('[data-lb-counter]')).toHaveText('01 / 05');
+    const { width, height } = page.viewportSize();
+    const middle = { x: width / 2, y: height / 3 };
+
+    await drag(page, { x: width * 0.8, y: middle.y }, { x: width * 0.2, y: middle.y });
+    await expect(page.locator('[data-lb-counter]')).toHaveText('02 / 05');
+    await drag(page, { x: width * 0.2, y: middle.y }, { x: width * 0.8, y: middle.y });
+    await expect(page.locator('[data-lb-counter]')).toHaveText('01 / 05');
+    // A short, slow drag is not a swipe: the photo goes back to its place.
+    await drag(page, middle, { x: middle.x - 30, y: middle.y }, { hold: 80 });
+    await expect(page.locator('[data-lb-counter]')).toHaveText('01 / 05');
+    await expect.poll(() => page.locator('[data-lb-figure]').evaluate((node) => node.style.transform)).toBe('');
+
+    // A tap clears the stage; another tap brings the controls back.
+    await drag(page, middle, middle, { steps: 0 });
+    await expect(page.locator('.lb-bar')).toBeHidden();
+    await drag(page, middle, middle, { steps: 0 });
+    await expect(page.locator('.lb-bar')).toBeVisible();
+
+    await drag(page, middle, { x: middle.x, y: middle.y + 220 });
+    await expect(dialog(page)).toBeHidden();
+    await expect(page).toHaveURL(PAGES_URL);
+  });
+
+  test('closing lands on the photo that was on screen, and the details sheet leaves the photo in view', async ({ page, isMobile }) => {
+    await page.goto(PAGES_URL);
+    await tiles(page).first().locator('a').click();
+    await expect(page.locator('[data-lb-picture] img')).toHaveClass(/is-loaded/);
+    if (isMobile) {
+      // A landscape photo moves to the top of the stage and stays visible above the sheet.
+      await page.locator('[data-lb-peek]').click();
+      await expect(page.locator('[data-lb-panel]')).toBeVisible();
+      const picture = await page.locator('[data-lb-picture]').boundingBox();
+      const sheet = await page.locator('[data-lb-panel]').boundingBox();
+      expect(picture.y + picture.height).toBeLessThanOrEqual(sheet.y + 1);
+      await page.locator('[data-lb-info]').click();
+      await expect(page.locator('[data-lb-panel]')).toBeHidden();
+    }
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('[data-lb-counter]')).toHaveText('03 / 05');
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    const third = tiles(page).nth(2).locator('a');
+    await expect(third).toBeFocused();
+    await expect(third).toBeInViewport();
+  });
+
+  test('opening the details from the title line keeps the keyboard working', async ({ page, isMobile }) => {
+    await page.goto(`${PAGES_URL}#foto=alba-in-quota`);
+    await expect(dialog(page)).toBeVisible();
+    if (!isMobile) await page.keyboard.press('i'); // details start open on large screens
+    await page.locator('[data-lb-peek]').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-lb-panel]')).toBeVisible();
+    await expect(page.locator('[data-lb-info]')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('[data-lb-counter]')).toHaveText('02 / 05');
+  });
+
+  test('closing during a swipe does not put a photo address back', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch gestures');
+    await page.goto(PAGES_URL);
+    await tiles(page).first().locator('a').click();
+    await expect(dialog(page)).toBeVisible();
+    const { width, height } = page.viewportSize();
+    await drag(page, { x: width * 0.8, y: height / 3 }, { x: width * 0.2, y: height / 3 }, { hold: 5 });
+    await page.evaluate(() => document.querySelector('[data-lightbox]').close());
+    await page.waitForTimeout(500);
+    await expect(dialog(page)).toBeHidden();
+    await expect(page).toHaveURL(PAGES_URL);
+  });
+
+  test('screen readers hear which photo is shown', async ({ page }) => {
+    await page.goto(`${PAGES_URL}#foto=lago-verticale`);
+    await expect(page.locator('[data-lb-live]')).toHaveText('Foto 3 di 5: Lago verticale');
+    await expect(page.locator('[data-lb-stage]')).toBeFocused(); // no control shows a focus ring on arrival
+  });
+});
 
 test.describe('failure modes', () => {
   test('shows a message and a working retry when the manifest is unreachable', async ({ page }) => {
