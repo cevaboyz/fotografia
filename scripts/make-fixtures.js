@@ -4,6 +4,7 @@
 //   tests/fixtures/photos/     the same files after ingest, with texts filled in
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import YAML from 'yaml';
 import { ROOT } from './lib/config.js';
@@ -140,7 +141,8 @@ export async function makeFixtures() {
   return { originals, photos, shots: SHOTS };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run only when called directly, not when imported by a test (pathToFileURL keeps this true on Windows too).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { shots } = await makeFixtures();
   console.log(`fixture ${shots.length} foto sintetiche in tests/fixtures/`);
 }

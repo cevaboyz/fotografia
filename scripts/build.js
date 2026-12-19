@@ -5,6 +5,7 @@
 // Usage: node scripts/build.js [--photos <dir>] [--out <dir>]
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadConfig, resolveMediaBaseUrl, ROOT } from './lib/config.js';
 import { presentExif } from './lib/exif.js';
@@ -99,7 +100,8 @@ async function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run only when called directly, not when imported by a test (pathToFileURL keeps this true on Windows too).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {
     console.error(`\n${error.message}`);
     process.exitCode = 1;

@@ -10,6 +10,7 @@
 // point: once a GPS position is in the history of a public repo it cannot be taken back.
 import { readdir, stat, writeFile, access, mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
 import YAML from 'yaml';
@@ -109,7 +110,8 @@ async function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run only when called directly, not when imported by a test (pathToFileURL keeps this true on Windows too).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;
