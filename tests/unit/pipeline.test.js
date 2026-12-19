@@ -144,6 +144,13 @@ test('the build publishes metadata-free images and a manifest that matches the f
     false,
   );
   assert.ok(files.includes('.htaccess'));
+  // The folder's own policy header must name the image host, or the main site's policy would block it.
+  const htaccess = await readFile(path.join(ovh, '.htaccess'), 'utf8');
+  assert.match(
+    htaccess,
+    /<If "true">\s+Header always set Content-Security-Policy "default-src 'none';[^"]*connect-src 'self' https:\/\/media\.example\.test;[^"]*frame-ancestors 'none'"/,
+  );
+  assert.equal(htaccess.includes('{{'), false);
   for (const page of ['index.html', path.join('en', 'index.html')]) {
     const html = await readFile(path.join(ovh, page), 'utf8');
     assert.match(html, /"mediaBase":"https:\/\/media\.example\.test\/g\/"/);

@@ -125,7 +125,10 @@ export async function buildSite({ outDir, variant, config, mediaBaseUrl, share, 
   }
 
   if (variant === 'ovh') {
-    await cp(path.join(SITE_DIR, 'htaccess.txt'), path.join(outDir, '.htaccess'));
+    // As an HTTP header the policy can also forbid framing, which a <meta> policy cannot.
+    const headerCsp = `${buildCsp({ siteOrigin: origin, mediaOrigin })}; frame-ancestors 'none'`;
+    const htaccess = await readFile(path.join(SITE_DIR, 'htaccess.txt'), 'utf8');
+    await writeFile(path.join(outDir, '.htaccess'), htaccess.replace('{{csp}}', headerCsp));
   } else {
     // Tells GitHub Pages to publish the files untouched (no Jekyll processing).
     await writeFile(path.join(outDir, '.nojekyll'), '');

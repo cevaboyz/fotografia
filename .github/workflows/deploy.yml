@@ -113,15 +113,19 @@ jobs:
       - name: Install lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends lftp openssh-client
 
+      # Same secret names as the main site's own deploy workflow, so the values can be
+      # copied one to one. The destination is always the gallery's sub-folder of the site root.
       - name: Upload the skeleton
-        run: bash scripts/deploy-ovh.sh ovh-skeleton/fotografia
+        run: |
+          [ -n "$SFTP_SERVER_DIR" ] || { echo "::error::secret SFTP_SERVER_DIR is missing"; exit 1; }
+          OVH_REMOTE_DIR="${SFTP_SERVER_DIR%/}/fotografia" bash scripts/deploy-ovh.sh ovh-skeleton/fotografia
         env:
-          OVH_HOST: ${{ secrets.OVH_HOST }}
-          OVH_USER: ${{ secrets.OVH_USER }}
-          LFTP_PASSWORD: ${{ secrets.OVH_PASSWORD }}
-          OVH_REMOTE_DIR: ${{ vars.OVH_REMOTE_DIR }}
-          OVH_PROTOCOL: ${{ vars.OVH_PROTOCOL }}
-          OVH_KNOWN_HOSTS: ${{ vars.OVH_KNOWN_HOSTS }}
+          OVH_HOST: ${{ secrets.SFTP_HOST }}
+          OVH_USER: ${{ secrets.SFTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+          SFTP_SERVER_DIR: ${{ secrets.SFTP_SERVER_DIR }}
+          OVH_KNOWN_HOSTS: ${{ secrets.SFTP_KNOWN_HOSTS }}
+          OVH_PROTOCOL: sftp
 
   smoke:
     needs: [pages, ovh]

@@ -1,10 +1,17 @@
-# Copied to fotografia/.htaccess by the build. Every directive sits inside an <IfModule>
-# block, so a host without one of these Apache modules ignores it instead of answering 500.
+# Copied to fotografia/.htaccess by the build, which fills in the policy below.
+# Written to live next to the main site's root .htaccess without touching it.
 
 <IfModule mod_headers.c>
-  Header set X-Content-Type-Options "nosniff"
-  Header set Referrer-Policy "strict-origin-when-cross-origin"
-  Header set X-Frame-Options "SAMEORIGIN"
+  # Inside <If> on purpose. The root .htaccess of the site sets the portfolio's own
+  # Content-Security-Policy inside an <If> block, and Apache applies <If> blocks after
+  # everything else, parent folder first, then sub-folder. A plain "Header set" here would
+  # be overwritten by the parent's policy, which does not allow the image host; an <If>
+  # here is applied last and replaces it for this folder only.
+  <If "true">
+    Header always set Content-Security-Policy "{{csp}}"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  </If>
 
   # The HTML must always be revalidated: it points at the current asset file names.
   <FilesMatch "\.html$">
@@ -27,4 +34,11 @@
   <IfModule mod_filter.c>
     AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json
   </IfModule>
+</IfModule>
+
+# This file is configuration, not content.
+<IfModule mod_authz_core.c>
+  <Files ".htaccess">
+    Require all denied
+  </Files>
 </IfModule>

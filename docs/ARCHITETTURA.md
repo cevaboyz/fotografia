@@ -47,7 +47,12 @@ Pages entro 950 MB con avviso a 700 MB, cartella `photos/` entro 600 MB.
   `/privacy/` e `/en/privacy/` a cui punta il piè di pagina. Se il sito cambia, vanno ricontrollati.
 - Il service worker del sito tratta `/fotografia/` come una normale pagina HTML (prima la rete,
   poi la cache) e non intercetta le richieste verso altri domini: non servono modifiche.
-- La pagina ha una propria Content-Security-Policy in un tag `<meta>`, indipendente da quella del sito.
+- Il `.htaccess` del sito imposta una Content-Security-Policy per tutte le pagine tranne `/china/`,
+  e non ammette l'host delle immagini. `fotografia/.htaccess` la sostituisce per questa sola cartella
+  con quella della galleria, dentro un blocco `<If>` perché Apache applica per ultimi i blocchi `<If>`
+  (prima quelli della cartella madre, poi quelli della sottocartella). La stessa policy è anche in un
+  tag `<meta>` della pagina.
+- Il deploy del sito non cancella nulla sul server e la sua pulizia tocca solo `_astro/`.
 
 ## Limiti noti
 

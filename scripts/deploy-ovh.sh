@@ -22,10 +22,10 @@ die() {
 
 [ -d "$local_dir" ] || die "local folder not found: $local_dir"
 [ -f "$local_dir/index.html" ] || die "$local_dir has no index.html: refusing to upload"
-[ -n "${OVH_HOST:-}" ] || die "secret OVH_HOST is missing"
-[ -n "${OVH_USER:-}" ] || die "secret OVH_USER is missing"
-[ -n "${LFTP_PASSWORD:-}" ] || die "secret OVH_PASSWORD is missing"
-[ -n "${OVH_REMOTE_DIR:-}" ] || die "variable OVH_REMOTE_DIR is missing"
+[ -n "${OVH_HOST:-}" ] || die "secret SFTP_HOST is missing"
+[ -n "${OVH_USER:-}" ] || die "secret SFTP_USERNAME is missing"
+[ -n "${LFTP_PASSWORD:-}" ] || die "secret SFTP_PASSWORD is missing"
+[ -n "${OVH_REMOTE_DIR:-}" ] || die "destination folder is missing (secret SFTP_SERVER_DIR)"
 
 # These values end up inside lftp commands: accept plain names only.
 [[ "$OVH_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || die "OVH_HOST must be a bare host name"
@@ -46,7 +46,7 @@ trap 'rm -rf "$work"' EXIT
 
 case "$protocol" in
   sftp)
-    [ -n "${OVH_KNOWN_HOSTS:-}" ] || die "variable OVH_KNOWN_HOSTS is missing: the server key must be pinned (see docs/SETUP.md)"
+    [ -n "${OVH_KNOWN_HOSTS:-}" ] || die "secret SFTP_KNOWN_HOSTS is missing: the server key must be pinned (see docs/SETUP.md)"
     printf '%s\n' "$OVH_KNOWN_HOSTS" >"$work/known_hosts"
     # Strict host key checking against the pinned key: a server we cannot authenticate gets no password.
     settings="set sftp:connect-program \"ssh -a -x -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$work/known_hosts -o GlobalKnownHostsFile=/dev/null -o PreferredAuthentications=password,keyboard-interactive\""

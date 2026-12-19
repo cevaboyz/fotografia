@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read # needed by CodeQL in private repositories
       security-events: write # upload findings to the repository's Security tab
     strategy:
       fail-fast: false

@@ -27,21 +27,10 @@ fotografie dimostrative presenti in `photos/` (vedi [LICENSE-PHOTOS.md](../LICEN
 
 Lo scheletro cambia solo quando cambia il codice della pagina, non quando si aggiungono foto.
 
-### Modo A, a mano (consigliato per iniziare)
+### Modo A, automatico (consigliato)
 
-1. **Actions → Deploy →** ultima esecuzione riuscita **→ Artifacts → `ovh-skeleton`**: scarica lo zip.
-2. Nello zip c'è una cartella `fotografia/`. Caricala nella cartella radice del sito (su OVH di
-   solito `www/`), in modo da ottenere `www/fotografia/index.html`. Controlla che venga caricato
-   anche il file nascosto `.htaccess`.
-3. Usa **SFTP** (porta 22). Server, utente e stato di SFTP sono nella scheda **FTP - SSH**
-   dell'hosting: se SFTP non è attivo, attivalo lì. Evita l'FTP semplice (porta 21): non è cifrato,
-   e la guida ufficiale OVH per l'hosting condiviso indica solo queste due modalità.
-4. Apri `https://www.andreacastagna.info/fotografia/`.
-
-Perché a mano: sul piano gratuito c'è un solo utente FTP, e la sua password dà accesso all'intero
-sito. Finché lo scheletro cambia di rado, tenerla fuori da GitHub è la scelta più prudente.
-
-### Modo B, automatico
+Il sito principale pubblica già su OVH via SFTP da GitHub Actions: questo repository usa lo stesso
+metodo e gli stessi nomi dei secret, quindi i valori si copiano uno a uno.
 
 A ogni push su `main` il workflow confronta le pagine appena generate con quelle online e carica
 lo scheletro solo se sono diverse: un push di sole fotografie non tocca il sito. Per forzare il
@@ -49,41 +38,45 @@ caricamento (ad esempio dopo una modifica al solo `.htaccess`): **Actions → De
 con l'opzione _force_ovh_.
 
 1. **Settings → Environments → New environment**, nome `ovh`. In **Deployment branches and tags**
-   scegli _Selected branches and tags_ e aggiungi `main`. Facoltativo: _Required reviewers_ con te
-   stesso, così ogni caricamento sul sito attende un tuo clic (succede solo quando lo scheletro è
-   cambiato; finché non rispondi, i deploy successivi restano in coda).
+   scegli _Selected branches and tags_ e aggiungi `main`.
 2. Nell'environment `ovh`, **Environment secrets**:
 
-   | Nome           | Valore                                                |
-   | -------------- | ----------------------------------------------------- |
-   | `OVH_HOST`     | server FTP/SFTP, es. `ftp.clusterXXX.hosting.ovh.net` |
-   | `OVH_USER`     | utente FTP                                            |
-   | `OVH_PASSWORD` | password FTP                                          |
+   | Nome               | Valore                                                                                  |
+   | ------------------ | --------------------------------------------------------------------------------------- |
+   | `SFTP_HOST`        | lo stesso del repository del sito (server SFTP dell'hosting)                            |
+   | `SFTP_USERNAME`    | lo stesso del repository del sito                                                       |
+   | `SFTP_PASSWORD`    | lo stesso del repository del sito                                                       |
+   | `SFTP_SERVER_DIR`  | lo stesso del repository del sito: la cartella radice del sito, **senza** `/fotografia` |
+   | `SFTP_KNOWN_HOSTS` | la chiave pubblica del server, vedi sotto. Qui è obbligatoria                           |
 
-3. Nell'environment `ovh`, **Environment variables**:
-
-   | Nome              | Valore                                                     |
-   | ----------------- | ---------------------------------------------------------- |
-   | `OVH_REMOTE_DIR`  | `www/fotografia` (deve finire con `/fotografia`)           |
-   | `OVH_PROTOCOL`    | `sftp` (predefinito) oppure `ftps`                         |
-   | `OVH_KNOWN_HOSTS` | solo per `sftp`: la chiave pubblica del server, vedi sotto |
+   GitHub non mostra i valori dei secret già salvati: vanno reinseriti a partire dai dati
+   dell'hosting (scheda **FTP - SSH**).
 
    Per ottenere la chiave del server, dal tuo computer:
 
    ```bash
-   ssh-keyscan -t ed25519,rsa ftp.clusterXXX.hosting.ovh.net
+   ssh-keyscan -t ed25519,rsa IL_TUO_SFTP_HOST
    ```
 
-   Incolla in `OVH_KNOWN_HOSTS` le righe che non iniziano con `#`. Il workflow si rifiuta di
-   inviare la password a un server che presenta una chiave diversa.
+   Incolla in `SFTP_KNOWN_HOSTS` le righe che non iniziano con `#`, dopo aver confrontato le
+   impronte con quelle che il deploy del sito stampa nel suo registro. Il workflow si rifiuta di
+   inviare la password a un server che presenta una chiave diversa. Lo stesso valore conviene
+   metterlo anche nel repository del sito, che oggi senza quel secret accetta qualunque chiave.
 
-4. **Settings → Secrets and variables → Actions → Variables** (a livello di repository):
+3. **Settings → Secrets and variables → Actions → Variables** (a livello di repository):
    `OVH_DEPLOY` = `true`.
 
-Lo script cancella dal server i file non più usati, ma solo dentro `…/fotografia`: rifiuta
-qualunque destinazione diversa. Il caricamento SFTP è stato provato contro un server di test
+Lo script carica in `<SFTP_SERVER_DIR>/fotografia` e cancella i file non più usati solo lì dentro:
+rifiuta qualunque altra destinazione. Il caricamento SFTP è stato provato contro un server di test
 (compresi chiave del server errata e password errata), non contro il server OVH reale: la prima
-esecuzione va seguita dal registro del workflow. La variante `ftps` non è stata provata.
+esecuzione va seguita dal registro del workflow.
+
+### Modo B, a mano
+
+1. **Actions → Deploy →** ultima esecuzione riuscita **→ Artifacts → `ovh-skeleton`**: scarica lo zip.
+2. Nello zip c'è una cartella `fotografia/`. Caricala via SFTP nella cartella radice del sito, in
+   modo da ottenere `fotografia/index.html` accanto all'`index.html` del sito. Controlla che venga
+   caricato anche il file nascosto `.htaccess`: senza, la galleria non riesce a caricare le foto.
 
 ### In entrambi i modi
 
@@ -110,13 +103,24 @@ In **Settings**:
 
 ## 6. Collegare la galleria al sito principale
 
-Nel repository del sito, non in questo:
+La galleria è fatta per convivere con il sito senza modificarne il deploy (verificato sul
+repository del sito il 19 dicembre 2026 e su un Apache locale con il suo `.htaccess`):
 
-- aggiungi il link a `/fotografia/` nella navigazione e, se c'è, nella sitemap;
-- controlla che il deploy del sito non cancelli le cartelle che non conosce, altrimenti
-  `fotografia/` sparirebbe a ogni pubblicazione;
-- aggiorna l'informativa privacy: le immagini della galleria sono caricate da GitHub Pages, quindi
+- il deploy del sito carica senza mai cancellare, quindi `fotografia/` resta al suo posto;
+- la pulizia dei file vecchi del sito lavora solo dentro `_astro/`;
+- la Content-Security-Policy del sito non ammette l'host delle immagini: il file
+  `fotografia/.htaccess` la sostituisce, solo per questa cartella, con quella della galleria.
+
+Nel repository del sito restano da fare, a mano:
+
+- il link a `/fotografia/` nella navigazione;
+- la voce nella sitemap, se la vuoi indicizzata (la sitemap è generata dal sito e non conosce
+  questa cartella);
+- l'informativa privacy: le immagini della galleria sono caricate da GitHub Pages, quindi
   l'indirizzo IP del visitatore raggiunge i server di GitHub.
+
+Se in futuro cambia la regola della CSP nel `.htaccess` del sito, va ricontrollato che
+`/fotografia/` risponda ancora con la propria.
 
 ## Facoltativo: un dominio tuo per le immagini
 
