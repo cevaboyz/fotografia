@@ -1,0 +1,19 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dev-tools:
+        dependency-type: development
+    ignore:
+      # Must match the browser build installed by CI; bump on purpose, not automatically.
+      - dependency-name: '@playwright/test'
+        update-types: ['version-update:semver-major']
+  # Actions are pinned to commit ids; Dependabot keeps the pins (and the version comments) current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

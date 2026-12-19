@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-demo/
+.cache/
+tests/fixtures/
+test-results/
+playwright-report/
+package-lock.json
+photos/*.yml

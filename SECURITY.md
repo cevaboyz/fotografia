@@ -1,0 +1,30 @@
+# Sicurezza
+
+## Segnalare un problema
+
+Usa la segnalazione privata di GitHub: scheda **Security** del repository, **Report a vulnerability**.
+Per favore non aprire una issue pubblica per un problema di sicurezza.
+
+## Cosa protegge il progetto, e come
+
+| Rischio                                                    | Difesa                                                                                                                                                                                                 |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Pubblicare posizione GPS, numeri di serie o dati personali | `npm run ingest` toglie ogni metadato; validazione, hook di pre-commit e CI rifiutano un JPEG che contiene blocchi EXIF, XMP o IPTC; un test verifica che le immagini generate ne siano prive          |
+| Pubblicare originali a piena risoluzione                   | Limite di 3000 px e 6 MB sulle sorgenti, 2400 px sulle immagini servite; RAW e TIFF in `.gitignore`                                                                                                    |
+| Codice iniettato nella pagina (XSS)                        | Content-Security-Policy senza `unsafe-inline` né `unsafe-eval`, script solo dalla stessa origine; i dati del manifest sono scritti come testo, mai come HTML (regola ESLint); test con manifest ostile |
+| Manifest o host delle immagini manomessi                   | Il manifest può fornire solo testo e immagini: ogni URL è verificato contro l'origine attesa, le voci non valide sono scartate; la CSP limita `img-src` e `connect-src` a quell'origine                |
+| Furto delle credenziali del sito                           | Caricamento solo cifrato (SFTP con chiave del server verificata, oppure FTPS con certificato verificato), mai FTP in chiaro; credenziali in un environment dedicato, lette da un solo job              |
+| Cancellazioni accidentali sul sito                         | Lo script di caricamento accetta solo una sottocartella con il nome della galleria e rifiuta la radice del sito                                                                                        |
+| Workflow manomessi o Action compromesse                    | Token in sola lettura per impostazione predefinita, permessi di scrittura solo al job che pubblica; Action fissate al commit; nessun `pull_request_target`; `persist-credentials: false`               |
+| Dipendenze compromesse                                     | `npm ci --ignore-scripts` (nessun codice eseguito all'installazione), lockfile, `npm audit` e verifica delle firme ogni settimana, Dependabot, CodeQL                                                  |
+| Tracciamento dei visitatori                                | Nessun cookie, nessuno script di terzi, font serviti dal sito stesso                                                                                                                                   |
+
+## Cosa non protegge
+
+- Le fotografie pubblicate sono pubbliche: chiunque può scaricarle alla risoluzione servita.
+- Un file entrato nella cronologia git resta recuperabile anche dopo la cancellazione, finché la
+  cronologia non viene riscritta.
+- Le immagini sono servite da GitHub Pages: l'indirizzo IP di chi visita la galleria arriva ai
+  server di GitHub, come per qualunque risorsa esterna. Va indicato nell'informativa privacy del sito.
+- La sicurezza del sito personale nel suo insieme (intestazioni HTTP, HTTPS, account dell'hosting)
+  resta fuori da questo repository.

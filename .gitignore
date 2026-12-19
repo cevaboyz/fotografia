@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-demo/
+.cache/
+tests/fixtures/
+test-results/
+playwright-report/
+# Never commit credentials or camera originals by accident.
+.env
+.env.*
+*.RAF
+*.raf
+*.tif
+*.tiff
+originals/
+.DS_Store
+Thumbs.db

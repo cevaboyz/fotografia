@@ -1,0 +1,57 @@
+# Architettura
+
+## Scelte principali
+
+| Scelta                                                     | Motivo                                                                                            |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Scheletro sul sito personale, immagini su GitHub Pages     | Lo spazio sul sito è poco; Pages offre 1 GB per sito e 100 GB al mese di banda (limite "soft")    |
+| La pagina legge `manifest.json` da Pages a ogni visita     | Pubblicare una foto è un push: lo scheletro sul sito non va ricaricato                            |
+| Nessun framework, nessun bundler                           | Un file HTML, un CSS, due JS: meno dipendenze da aggiornare, niente da rompere                    |
+| Immagini AVIF con ripiego WebP, lato lungo massimo 2400 px | Qualità alta con file piccoli; mai la piena risoluzione in un repo pubblico                       |
+| Sorgenti senza metadati, dati di scatto nei file `.yml`    | Niente GPS o numeri di serie nella cronologia git; i dati mostrati sono testo che si può rivedere |
+| Nomi dei file con hash del contenuto                       | Una foto sostituita ha un indirizzo nuovo: nessuna cache può servire la versione vecchia          |
+| URL delle immagini in una sola variabile                   | Per passare a un altro host basta `MEDIA_BASE_URL`                                                |
+
+## Flusso
+
+1. `scripts/ingest.js` (in locale): originale → `photos/nome.jpg` ripulita + `photos/nome.yml`.
+2. `scripts/build.js` (in CI): valida, genera le versioni AVIF/WebP in `dist/site-pages/media/`,
+   scrive `manifest.json` e due copie della pagina:
+   - `dist/site-pages/`: copia completa pubblicata su GitHub Pages. Serve le immagini e funziona da
+     anteprima; ha `noindex` perché è un duplicato.
+   - `dist/site-ovh/fotografia/`: lo scheletro per il sito personale, con l'URL assoluto delle immagini.
+3. `site/assets/app.js` (nel browser): scarica il manifest, disegna griglia, filtri e scheda.
+
+## Controlli automatici
+
+| Quando                   | Cosa                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Prima di ogni commit     | `.githooks/pre-commit`: validazione di `photos/`                                                                     |
+| Pull request e ogni push | `ci.yml`: validazione, test unitari e di pipeline, build, lint (ESLint, Prettier, validità HTML), test nel browser   |
+| Push su `main`           | `deploy.yml`: gli stessi controlli, poi pubblicazione su Pages, caricamento facoltativo sul sito, verifica dal vivo  |
+| Ogni settimana           | `monitor.yml`: verifica dal vivo. `security.yml`: vulnerabilità delle dipendenze, firme del registro, analisi CodeQL |
+| Ogni settimana           | Dependabot propone gli aggiornamenti di dipendenze e Action                                                          |
+
+I test nel browser usano due server locali su porte diverse, uno al posto di GitHub Pages e uno al
+posto del sito personale: così CORS e Content-Security-Policy sono provati davvero, su desktop e su
+mobile. Coprono anche accessibilità (axe), manifest irraggiungibile, manifest vuoto e manifest ostile.
+
+Limiti di peso verificati a ogni build (in `gallery.config.json`): scheletro entro 1,5 MB, sito su
+Pages entro 950 MB con avviso a 700 MB, cartella `photos/` entro 600 MB.
+
+## Convivenza con il sito principale
+
+- La pagina usa la stessa chiave `theme-override` del sito per il tema giorno/notte: la scelta
+  fatta su una pagina vale anche sull'altra.
+- Il service worker del sito tratta `/fotografia/` come una normale pagina HTML (prima la rete,
+  poi la cache) e non intercetta le richieste verso altri domini: non servono modifiche.
+- La pagina ha una propria Content-Security-Policy in un tag `<meta>`, indipendente da quella del sito.
+
+## Limiti noti
+
+- Senza JavaScript la galleria non mostra fotografie (c'è un messaggio). Le immagini non sono
+  nell'HTML, quindi i motori di ricerca le indicizzano meno bene di una pagina statica.
+- Se GitHub Pages non risponde, la pagina mostra un messaggio con un pulsante per riprovare.
+- GitHub Pages mette in cache i file per circa 10 minuti: una foto nuova può comparire con questo ritardo.
+- Le fotografie sono pubbliche e scaricabili: il limite di 2400 px è l'unica protezione.
+- `film_simulation` va scritta a mano: non è tra i dati standard letti dall'originale.

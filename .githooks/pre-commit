@@ -1,0 +1,13 @@
+#!/bin/sh
+# Stops a commit that would publish a photo with embedded metadata (GPS above all),
+# an oversized original or unfinished texts. Same check as CI, but before anything
+# leaves this computer. Bypass only if you know why: git commit --no-verify
+if [ -d node_modules ]; then
+  node scripts/validate.js || {
+    echo ""
+    echo "Commit bloccato: correggi i problemi qui sopra (vedi docs/AGGIUNGERE-FOTO.md)."
+    exit 1
+  }
+else
+  echo "pre-commit: dipendenze non installate (npm install), controllo delle foto saltato." >&2
+fi

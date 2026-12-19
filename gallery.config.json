@@ -1,0 +1,24 @@
+{
+  "site": {
+    "origin": "https://www.andreacastagna.info",
+    "path": "/fotografia/",
+    "author": "Andrea Castagna"
+  },
+  "media": {
+    "baseUrl": "auto"
+  },
+  "images": {
+    "longEdges": [480, 960, 1600, 2400],
+    "avifQuality": 55,
+    "webpQuality": 80,
+    "sourceMaxEdge": 3000,
+    "sourceMaxBytes": 6000000
+  },
+  "budgets": {
+    "ovhBytes": 1500000,
+    "pagesWarnBytes": 700000000,
+    "pagesMaxBytes": 950000000,
+    "photosDirMaxBytes": 600000000
+  },
+  "tagLabels": {}
+}

@@ -1,0 +1,130 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, never cancelled halfway through an upload.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Restore encoded images
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/derivatives
+          key: derivatives-${{ hashFiles('photos/**', 'gallery.config.json', 'scripts/lib/images.js') }}
+          restore-keys: derivatives-
+
+      # MEDIA_BASE_URL is optional: set the repository variable only if the images are
+      # served from a custom domain instead of the default <user>.github.io/<repo>/.
+      - name: Build
+        run: npm run build
+        env:
+          MEDIA_BASE_URL: ${{ vars.MEDIA_BASE_URL }}
+
+      - name: Package the GitHub Pages site (images, manifest, preview)
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist/site-pages
+
+      - name: Package the skeleton for the personal site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ovh-skeleton
+          path: dist/site-ovh
+          include-hidden-files: true # .htaccess
+          if-no-files-found: error
+          retention-days: 30
+
+  pages:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Only this job can publish, and only through GitHub's short-lived OIDC token.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Optional: uploads the skeleton to the personal site. Off until the repository
+  # variable OVH_DEPLOY is set to "true" (see docs/SETUP.md). The credentials live in
+  # the "ovh" environment, so no other job or workflow can read them.
+  ovh:
+    needs: [build, pages]
+    if: vars.OVH_DEPLOY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: ovh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/deploy-ovh.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ovh-skeleton
+          path: ovh-skeleton
+
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends lftp openssh-client
+
+      - name: Upload the skeleton
+        run: bash scripts/deploy-ovh.sh ovh-skeleton/fotografia
+        env:
+          OVH_HOST: ${{ secrets.OVH_HOST }}
+          OVH_USER: ${{ secrets.OVH_USER }}
+          LFTP_PASSWORD: ${{ secrets.OVH_PASSWORD }}
+          OVH_REMOTE_DIR: ${{ vars.OVH_REMOTE_DIR }}
+          OVH_PROTOCOL: ${{ vars.OVH_PROTOCOL }}
+          OVH_KNOWN_HOSTS: ${{ vars.OVH_KNOWN_HOSTS }}
+
+  smoke:
+    needs: [pages, ovh]
+    # Runs after the OVH upload when there is one, and also when that job is skipped.
+    if: always() && needs.pages.result == 'success' && needs.ovh.result != 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Check the live gallery
+        run: node scripts/smoke.js
+        env:
+          MEDIA_BASE_URL: ${{ vars.MEDIA_BASE_URL }}
+          CHECK_SITE: ${{ vars.OVH_LIVE }}

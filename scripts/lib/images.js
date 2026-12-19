@@ -1,0 +1,92 @@
+// Turns each source JPEG into the responsive AVIF/WebP files the gallery serves.
+import { createHash } from 'node:crypto';
+import { copyFile, mkdir, readFile, writeFile, access } from 'node:fs/promises';
+import path from 'node:path';
+import sharp from 'sharp';
+
+// Bump when the encoding pipeline changes, so cached derivatives are rebuilt.
+const PIPELINE_VERSION = 1;
+
+const exists = (file) =>
+  access(file).then(
+    () => true,
+    () => false,
+  );
+
+/** Long edges to generate: the configured ones that fit, plus the source size when it is smaller than the largest. */
+export function targetEdges(sourceLongEdge, configured) {
+  const max = configured[configured.length - 1];
+  const edges = configured.filter((edge) => edge <= sourceLongEdge);
+  if (sourceLongEdge < max && !edges.includes(sourceLongEdge)) edges.push(sourceLongEdge);
+  return edges;
+}
+
+export function scaledSize(width, height, longEdge) {
+  const scale = longEdge / Math.max(width, height);
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+function encoder(pipeline, format, images) {
+  return format === 'avif'
+    ? pipeline.avif({ quality: images.avifQuality, effort: 4 })
+    : pipeline.webp({ quality: images.webpQuality, effort: 5 });
+}
+
+/**
+ * Generates every derivative of one photo into `outDir/<id>/`.
+ * File names carry a hash of the source bytes and encoder settings: a replaced or
+ * re-encoded photo gets new URLs, so browser and CDN caches can never serve a stale one.
+ * `cacheDir` keeps finished files between runs (CI restores it) because AVIF encoding is slow.
+ */
+export async function buildDerivatives(photo, config, outDir, cacheDir) {
+  const source = await readFile(photo.filePath);
+  const { images } = config;
+  const hash = createHash('sha256')
+    .update(source)
+    .update(JSON.stringify([PIPELINE_VERSION, images.avifQuality, images.webpQuality]))
+    .digest('hex')
+    .slice(0, 10);
+  const photoDir = path.join(outDir, photo.id);
+  await mkdir(photoDir, { recursive: true });
+  await mkdir(cacheDir, { recursive: true });
+
+  const sources = { avif: [], webp: [] };
+  let bytes = 0;
+  for (const edge of targetEdges(Math.max(photo.width, photo.height), images.longEdges)) {
+    const size = scaledSize(photo.width, photo.height, edge);
+    for (const format of ['avif', 'webp']) {
+      const name = `${photo.id}-${edge}.${hash}.${format}`;
+      const cached = path.join(cacheDir, name);
+      if (!(await exists(cached))) {
+        // rotate() applies the EXIF orientation; sharp drops all metadata on output by default,
+        // which is exactly what a public gallery wants (no GPS, no serial numbers).
+        const pipeline = sharp(source).rotate().resize({ width: size.width, height: size.height, fit: 'fill' });
+        const buffer = await encoder(pipeline, format, images).toBuffer();
+        await writeFile(cached, buffer);
+      }
+      await copyFile(cached, path.join(photoDir, name));
+      bytes += (await readFile(cached)).length;
+      sources[format].push({ w: size.width, h: size.height, src: `media/${photo.id}/${name}` });
+    }
+  }
+
+  // Tiny blurred preview, inlined in the manifest so tiles are never blank while loading.
+  const lqipBuffer = await sharp(source).rotate().resize({ width: 24, height: 24, fit: 'inside' }).blur(1).webp({ quality: 35 }).toBuffer();
+  const lqip = `data:image/webp;base64,${lqipBuffer.toString('base64')}`;
+  return { sources, lqip, bytes, hash };
+}
+
+/** 1200x630 JPEG for link previews (JPEG because social crawlers do not all read AVIF/WebP). */
+export async function buildShareImage(photo, outDir) {
+  const source = await readFile(photo.filePath);
+  const buffer = await sharp(source)
+    .rotate()
+    .resize({ width: 1200, height: 630, fit: 'cover', position: 'attention' })
+    .jpeg({ quality: 82, mozjpeg: true })
+    .toBuffer();
+  const hash = createHash('sha256').update(buffer).digest('hex').slice(0, 10);
+  const name = `share.${hash}.jpg`;
+  await mkdir(outDir, { recursive: true });
+  await writeFile(path.join(outDir, name), buffer);
+  return { src: `media/${name}`, bytes: buffer.length };
+}
