@@ -631,6 +631,9 @@ function bindLightbox() {
 
   // Runs for Esc, the close button, swipe down and Back alike.
   dialog.addEventListener('close', () => {
+    // The event arrives a moment after close(): if the viewer has been opened again meanwhile
+    // (Back followed at once by a direct link), this is old news and must not undo the new state.
+    if (dialog.open) return;
     clearPreloads();
     clearTimeout(loadingTimer);
     clearPicture(lb.picture);

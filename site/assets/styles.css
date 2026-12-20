@@ -74,6 +74,8 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
   --header-h: 4rem;
+  /* Spacing follows one scale (multiples of 4px: 4, 8, 12, 16, 24, 32, 48, 64). Distances say what
+     belongs together: tight inside a group, wide between groups. */
   color-scheme: light;
 }
 .dark {
@@ -185,8 +187,8 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  padding: 0.4rem 0.6rem;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
   font-family: var(--font-mono);
   font-size: 0.8rem;
   font-weight: 500;
@@ -213,7 +215,7 @@ a {
 @media (pointer: coarse) {
   .btn-term {
     min-height: 2.75rem;
-    padding-inline: 0.8rem;
+    padding-inline: 0.75rem;
   }
 }
 .sr-only {
@@ -288,7 +290,7 @@ a {
 }
 .crumbs {
   display: flex;
-  gap: 0.4rem;
+  gap: 0.5rem;
   flex: 1;
   min-width: 0;
   color: var(--muted);
@@ -320,10 +322,10 @@ a {
   display: flex;
   align-items: flex-end;
   gap: 1rem;
-  margin-bottom: 0.9rem;
+  margin-bottom: 1rem;
 }
 .section-head .label-term {
-  padding-bottom: 0.4rem;
+  padding-bottom: 0.5rem;
 }
 .section-head h1 {
   font-size: clamp(1.75rem, 5vw, 2.75rem);
@@ -335,7 +337,7 @@ a {
 .rule {
   flex: 1;
   height: 1px;
-  margin-bottom: 0.6rem;
+  margin-bottom: 0.5rem;
   background: var(--line-soft);
 }
 .lead {
@@ -349,13 +351,13 @@ a {
 }
 @media (min-width: 40rem) {
   .intro {
-    padding-block: 2.5rem 0.75rem;
+    padding-block: 3rem 0.75rem;
   }
   .gallery {
     padding-block: 1.5rem 4rem;
   }
   .section-head {
-    margin-bottom: 1.25rem;
+    margin-bottom: 1.5rem;
   }
   .lead {
     font-size: 1rem;
@@ -373,6 +375,8 @@ a {
   scrollbar-width: none;
   scroll-snap-type: x proximity;
   scroll-padding-inline: 1rem;
+  /* The row fades out at the right edge: a hint that it scrolls. */
+  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
 }
 .filters::-webkit-scrollbar {
   display: none;
@@ -385,9 +389,10 @@ a {
 @media (min-width: 40rem) {
   .filters {
     flex-wrap: wrap;
-    margin: 0 0 1.25rem;
+    margin: 0 0 1.5rem;
     padding: 0;
     overflow: visible;
+    mask-image: none;
   }
 }
 .status {
@@ -395,7 +400,7 @@ a {
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
-  padding: 1rem 1.25rem;
+  padding: 1rem 1.5rem;
   font-size: 0.875rem;
   color: var(--muted);
 }
@@ -407,7 +412,7 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 1.25rem 0;
+  gap: 2rem 0;
   margin: 0 -1rem;
   padding: 0;
   list-style: none;
@@ -461,7 +466,7 @@ a {
 .tile-caption {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 0.6rem;
+  column-gap: 0.5rem;
   align-items: baseline;
   padding: 0.5rem 1rem 0;
 }
@@ -480,7 +485,7 @@ a {
 .tile-meta {
   grid-column: 2;
   overflow: hidden;
-  font-size: 0.65rem;
+  font-size: 0.68rem;
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -525,12 +530,20 @@ a {
   }
 }
 
+/* Touch screens keep the caption under each photo: rows need more air between them than
+   there is between a photo and its own caption, or the caption reads as belonging to the row below. */
+@media (min-width: 40rem) and (hover: none) {
+  .grid {
+    row-gap: 1.5rem;
+  }
+}
+
 /* With a mouse the caption stays out of the way and appears over the photo on hover. */
 @media (min-width: 40rem) and (hover: hover) {
   .tile-caption {
     position: absolute;
     inset: auto 0 0;
-    padding: 2.5rem 0.75rem 0.6rem;
+    padding: 3rem 0.75rem 0.5rem;
     color: #e6fff6;
     /* Dark enough behind the text to stay readable over a bright photo. */
     background: linear-gradient(to top, #060914f2 0%, #060914d9 55%, #06091400 100%);
@@ -567,7 +580,7 @@ a {
 
 /* Footer */
 .site-footer {
-  padding-block: 2.5rem;
+  padding-block: 3rem;
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
@@ -580,7 +593,7 @@ a {
 }
 .footer-nav {
   display: flex;
-  gap: 0.6rem;
+  gap: 0.5rem;
   color: var(--muted);
 }
 .footer-nav a {
@@ -694,10 +707,10 @@ a {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.1rem;
+  gap: 0.25rem;
   width: 100%;
   min-width: 0;
-  padding: 0.6rem max(1rem, env(safe-area-inset-right)) 0.6rem max(1rem, env(safe-area-inset-left));
+  padding: 0.75rem max(1rem, env(safe-area-inset-right)) 0.75rem max(1rem, env(safe-area-inset-left));
   font: inherit;
   text-align: left;
   color: var(--fg);
@@ -723,12 +736,29 @@ a {
 .lb-peek-meta {
   max-width: 100%;
   overflow: hidden;
-  color: var(--accent);
+  /* Secondary to the title above it: the accent colour is kept for what can be acted on. */
+  color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .lb-peek-meta:empty {
   display: none;
+}
+/* A small marker on the right says the line opens something. */
+.lb-peek {
+  position: relative;
+  padding-right: 3rem;
+}
+.lb-peek::after {
+  content: '+';
+  content: '+' / '';
+  position: absolute;
+  top: 50%;
+  right: max(1rem, env(safe-area-inset-right));
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--accent);
+  transform: translateY(-50%);
 }
 .lightbox:not(.is-info-hidden) .lb-peek {
   display: none;
@@ -738,28 +768,28 @@ a {
   grid-column: 1;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
   padding: 0.5rem max(1rem, env(safe-area-inset-right)) calc(0.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   border-top: 1px solid var(--line);
   background: var(--bg);
 }
 .lb-step {
+  /* Third level of controls: a bare glyph. The bordered buttons on the right carry more weight. */
   width: 2.75rem;
   height: 2.75rem;
-  padding: 0 0 0.2rem;
+  padding: 0 0 0.25rem;
   font-family: var(--font-mono);
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   line-height: 1;
   color: var(--fg);
   background: none;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 0;
   cursor: pointer;
 }
 .lb-step:hover {
-  color: var(--on-accent);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: var(--accent);
+  border-color: var(--line);
 }
 .lb-counter {
   min-width: 4.4rem;
@@ -771,6 +801,9 @@ a {
 .lb-grow {
   flex: 1;
 }
+.lb-bar .btn-term + .btn-term {
+  margin-left: 0.5rem;
+}
 /* The details open as a sheet over the lower part of the photo, which keeps its place and size. */
 .lb-panel {
   grid-row: 1 / 3;
@@ -779,7 +812,7 @@ a {
   z-index: 2;
   /* Tall enough to read, but never so tall that it covers a landscape (3:2) photo sitting above it. */
   max-height: max(40dvh, calc(100dvh - 66.7vw - 4.5rem));
-  padding: 1rem max(1rem, env(safe-area-inset-right)) 1.25rem max(1rem, env(safe-area-inset-left));
+  padding: 1rem max(1rem, env(safe-area-inset-right)) 1.5rem max(1rem, env(safe-area-inset-left));
   overflow-y: auto;
   border-top: 1px solid var(--line);
   background: var(--surface-solid);
@@ -800,6 +833,7 @@ a {
 .lb-file {
   margin-bottom: 0.5rem;
   overflow-wrap: anywhere;
+  color: var(--muted);
 }
 .lb-title {
   font-size: 1.35rem;
@@ -807,7 +841,7 @@ a {
 }
 .lb-caption {
   overflow-wrap: anywhere;
-  margin-top: 0.6rem;
+  margin-top: 0.5rem;
   font-size: 0.9rem;
   color: var(--muted);
 }
@@ -825,11 +859,11 @@ a {
 .lb-meta dt,
 .lb-meta dd {
   margin: 0;
-  padding: 0.4rem 0;
+  padding: 0.5rem 0;
   border-bottom: 1px dotted var(--line-soft);
 }
 .lb-meta dt {
-  padding-top: 0.55rem;
+  padding-top: 0.5rem;
   font-size: 0.68rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -841,7 +875,7 @@ a {
 .lb-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 0.75rem;
+  gap: 0.5rem 0.75rem;
   margin: 1rem 0 0;
   padding: 0;
   list-style: none;
@@ -914,8 +948,8 @@ a {
     border-left: 1px solid var(--line);
   }
   .lb-step {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.5rem;
+    height: 2.5rem;
   }
 }
 

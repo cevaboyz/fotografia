@@ -60,11 +60,8 @@
       </section>
 
       <section class="wrap gallery" aria-labelledby="gallery-heading">
-        <header class="section-head">
-          <span class="label-term accent" aria-hidden="true">// 02</span>
-          <h2 id="gallery-heading">{{galleryHeading}}</h2>
-          <span class="rule" aria-hidden="true"></span>
-        </header>
+        <!-- No visible second heading: after the page title the photographs are the next thing to see. -->
+        <h2 class="sr-only" id="gallery-heading">{{galleryHeading}}</h2>
         <div class="filters" data-filters role="group" aria-label="{{filtersLabel}}" hidden></div>
         <div class="status panel" data-status role="status">
           <p data-status-text>{{loading}}</p>
