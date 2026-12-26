@@ -1,0 +1,27 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Sosta sul sentiero
+  en: A pause on the trail
+alt:
+  it: Cane dal pelo lungo bianco e marrone seduto nell'erba sotto una roccia, con
+    la lingua fuori
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Olmo
+tags:
+  - animali
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XF55-200mmF3.5-4.8 R LM OIS
+  focal_length: 190.3
+  focal_length_35: 285
+  aperture: 4.8
+  exposure_time: 0.0018181818181818182
+  iso: 400
+  taken_at: 2026-08-30T13:17:16
+  film_simulation: ""

@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: La sala dell'incenso
+  en: The incense hall
+alt:
+  it: Statua dorata di Buddha a mani giunte vista attraverso il fumo dell'incenso,
+    sotto un drappo rosso, con bastoncini sfocati in primo piano
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Leshan, Cina
+tags:
+  - cina
+  - statue
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 7.1
+  exposure_time: 0.025
+  iso: 1250
+  taken_at: 2026-10-24T11:08:32
+  film_simulation: ""

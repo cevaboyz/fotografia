@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Lo skyline di notte
+  en: The skyline at night
+alt:
+  it: Grattacieli illuminati di notte sull'altra riva di un fiume, con la Torre
+    della Perla Orientale a sinistra e lunghi riflessi colorati sull'acqua
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Shanghai, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 15
+  focal_length_35: 23
+  aperture: 9
+  exposure_time: 20
+  iso: 64
+  taken_at: 2026-10-26T18:00:12
+  film_simulation: ""

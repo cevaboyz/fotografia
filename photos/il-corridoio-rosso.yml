@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Il corridoio rosso
+  en: The red walkway
+alt:
+  it: Padiglione con colonne rosse e soffitto dipinto a colori vivaci; alcune
+    persone in piedi sul fondo e un uomo seduto a destra che guarda il telefono
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 16.6
+  focal_length_35: 25
+  aperture: 5
+  exposure_time: 0.005
+  iso: 800
+  taken_at: 2026-10-21T12:20:32
+  film_simulation: ""

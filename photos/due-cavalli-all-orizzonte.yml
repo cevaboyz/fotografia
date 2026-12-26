@@ -1,0 +1,19 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Due cavalli all'orizzonte
+  en: Two horses on the skyline
+alt:
+  it: Due cavalli in controluce brucano sulla linea dell'orizzonte, tra un prato
+    vasto e un cielo grigio
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Gherardi
+tags:
+  - animali
+featured: false
+exif:
+  film_simulation: ""

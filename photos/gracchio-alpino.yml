@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Gracchio alpino
+  en: Alpine chough
+alt:
+  it: Gracchio alpino dal becco giallo e le zampe arancioni posato su un sostegno
+    metallico, con la montagna sfocata alle spalle
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: 52 Gallerie
+tags:
+  - animali
+  - montagna
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XF55-200mmF3.5-4.8 R LM OIS
+  focal_length: 200
+  focal_length_35: 300
+  aperture: 4.8
+  exposure_time: 0.0016666666666666668
+  iso: 1250
+  taken_at: 2026-08-11T14:17:47
+  film_simulation: ""

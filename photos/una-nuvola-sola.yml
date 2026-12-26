@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Una nuvola sola
+  en: A single cloud
+alt:
+  it: Una nuvola bianca isolata nel cielo velato sopra colline azzurre che sfumano
+    nella foschia
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: 52 Gallerie
+tags:
+  - nuvole
+  - montagna
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XF55-200mmF3.5-4.8 R LM OIS
+  focal_length: 104.9
+  focal_length_35: 157
+  aperture: 5.6
+  exposure_time: 0.0011111111111111111
+  iso: 160
+  taken_at: 2026-08-11T12:27:18
+  film_simulation: ""

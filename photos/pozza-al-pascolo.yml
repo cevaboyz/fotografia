@@ -1,0 +1,21 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Pozza al pascolo
+  en: Pasture pond
+alt:
+  it: Specchio d'acqua in primo piano, cavalli al pascolo sul dosso e una montagna
+    quasi nascosta dalle nuvole
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Gherardi
+tags:
+  - animali
+  - montagna
+  - nuvole
+featured: false
+exif:
+  film_simulation: ""

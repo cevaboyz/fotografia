@@ -1,0 +1,27 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Lo squarcio
+  en: The breach
+alt:
+  it: Contrafforti e archi in cemento di una diga interrotti da uno squarcio, con
+    un moncone isolato e i bordi frastagliati
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Gleno
+tags:
+  - montagna
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XF55-200mmF3.5-4.8 R LM OIS
+  focal_length: 55
+  focal_length_35: 83
+  aperture: 5.6
+  exposure_time: 0.004166666666666667
+  iso: 160
+  taken_at: 2026-08-08T11:30:45
+  film_simulation: ""

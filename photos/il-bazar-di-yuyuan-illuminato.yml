@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Il bazar di Yuyuan illuminato
+  en: Yuyuan Bazaar at night
+alt:
+  it: Folla di sera in una piazza tra edifici tradizionali cinesi a più piani
+    illuminati di rosso, con i tetti dalle punte rivolte all'insù
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Shanghai, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: AF 15/1.7 XF
+  focal_length: 15
+  focal_length_35: 23
+  aperture: 1.7
+  exposure_time: 0.016666666666666666
+  iso: 500
+  taken_at: 2026-10-27T17:43:10
+  film_simulation: ""

@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Il lago Kunming tra i rami
+  en: Kunming Lake through the branches
+alt:
+  it: Lago con piccole barche visto dall'alto tra rami di conifere in controluce,
+    con la città e una torre appena visibili nella foschia all'orizzonte
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - lago
+  - alberi
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.004
+  iso: 64
+  taken_at: 2026-10-19T10:54:25
+  film_simulation: ""

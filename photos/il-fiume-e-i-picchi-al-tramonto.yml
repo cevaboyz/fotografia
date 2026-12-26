@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Il fiume e i picchi al tramonto
+  en: River and peaks at sunset
+alt:
+  it: Fiume calmo tra la vegetazione con zattere di bambù ormeggiate e salvagenti
+    rossi; sullo sfondo una fila di picchi sotto un cielo velato
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+  - montagna
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 10
+  exposure_time: 0.00625
+  iso: 3200
+  taken_at: 2026-10-25T17:40:53
+  film_simulation: ""

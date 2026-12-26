@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: La torre nello spiraglio
+  en: The tower through the gap
+alt:
+  it: Torre cinese a più piani, rossa e verde, sopra un alto basamento in pietra e
+    tetti di tegole dorate, vista attraverso uno spiraglio scuro
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 40.8
+  focal_length_35: 61
+  aperture: 11
+  exposure_time: 0.005555555555555556
+  iso: 400
+  taken_at: 2026-10-19T12:00:37
+  film_simulation: ""

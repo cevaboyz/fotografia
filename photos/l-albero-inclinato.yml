@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: L'albero inclinato
+  en: The leaning tree
+alt:
+  it: Un piccolo albero solitario e inclinato in una sella erbosa, contro un cielo
+    uniforme, in bianco e nero
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Gleno
+tags:
+  - alberi
+  - montagna
+  - bianco-e-nero
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XF55-200mmF3.5-4.8 R LM OIS
+  focal_length: 200
+  focal_length_35: 300
+  aperture: 4.8
+  exposure_time: 0.002857142857142857
+  iso: 160
+  taken_at: 2026-08-08T12:16:52
+  film_simulation: ""

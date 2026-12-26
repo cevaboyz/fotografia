@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Il cormorano al tramonto
+  en: Cormorant at sunset
+alt:
+  it: Cormorano scuro posato sul telaio di una rete sopra l'acqua verde; dietro,
+    zattere di bambù con panche e salvagenti rossi che si riflettono
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+  - animali
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 6.4
+  exposure_time: 0.00625
+  iso: 3200
+  taken_at: 2026-10-25T17:51:48
+  film_simulation: ""

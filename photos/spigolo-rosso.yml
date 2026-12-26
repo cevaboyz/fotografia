@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Spigolo rosso
+  en: Red corner
+alt:
+  it: Muro rosso con merli grigi che sale in diagonale e, sopra, la gronda di un
+    tetto tradizionale cinese contro un cielo coperto
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 10
+  exposure_time: 0.00625
+  iso: 400
+  taken_at: 2026-10-20T10:24:17
+  film_simulation: ""

@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Piani di roccia
+  en: Layers of rock
+alt:
+  it: Speroni di roccia scura davanti a più file di creste frastagliate sotto le
+    nuvole, in bianco e nero
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: 52 Gallerie
+tags:
+  - montagna
+  - nuvole
+  - bianco-e-nero
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XF55-200mmF3.5-4.8 R LM OIS
+  focal_length: 55
+  focal_length_35: 83
+  aperture: 5.6
+  exposure_time: 0.002380952380952381
+  iso: 160
+  taken_at: 2026-08-11T11:49:57
+  film_simulation: ""

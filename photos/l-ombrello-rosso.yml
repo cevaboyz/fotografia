@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: L'ombrello rosso
+  en: The red umbrella
+alt:
+  it: Donna di spalle in abito tradizionale rosso, con lunghi capelli neri e un
+    ombrello rosso, davanti all'arco di un'antica porta di mattoni grigi
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Xi'an, Cina
+tags:
+  - cina
+  - persone
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 24.2
+  focal_length_35: 36
+  aperture: 22
+  exposure_time: 1
+  iso: 64
+  taken_at: 2026-10-22T16:10:24
+  film_simulation: ""

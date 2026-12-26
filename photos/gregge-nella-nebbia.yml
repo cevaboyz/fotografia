@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Gregge nella nebbia
+  en: Flock in the mist
+alt:
+  it: Un grande gregge di pecore pascola su un pendio con pochi abeti, sotto un
+    ghiaione che sparisce nella nebbia
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Olmo
+tags:
+  - animali
+  - nebbia
+  - montagna
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XF55-200mmF3.5-4.8 R LM OIS
+  focal_length: 200
+  focal_length_35: 300
+  aperture: 4.8
+  exposure_time: 0.0016666666666666668
+  iso: 800
+  taken_at: 2026-08-30T11:04:06
+  film_simulation: ""

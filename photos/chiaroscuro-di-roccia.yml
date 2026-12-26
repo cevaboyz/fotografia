@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Chiaroscuro di roccia
+  en: Rock in light and shade
+alt:
+  it: Massiccio roccioso illuminato dietro una cresta in ombra, sotto un cielo
+    nuvoloso, in bianco e nero
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Olmo
+tags:
+  - montagna
+  - nuvole
+  - bianco-e-nero
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XF55-200mmF3.5-4.8 R LM OIS
+  focal_length: 55
+  focal_length_35: 83
+  aperture: 8
+  exposure_time: 0.00625
+  iso: 125
+  taken_at: 2026-08-30T12:48:02
+  film_simulation: ""

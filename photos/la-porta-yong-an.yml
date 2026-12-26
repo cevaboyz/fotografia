@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: La Porta Yong'an
+  en: Yong'an Gate
+alt:
+  it: Arco in un vecchio muro con tre caratteri cinesi; oltre l'arco, una donna in
+    abito chiaro e altri passanti su una via lastricata che riflette il sole
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 18.6
+  focal_length_35: 28
+  aperture: 18
+  exposure_time: 0.005555555555555556
+  iso: 2000
+  taken_at: 2026-10-25T09:51:03
+  film_simulation: ""
