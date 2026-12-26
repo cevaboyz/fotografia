@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Guerrieri in formazione
+  en: Warriors in formation
+alt:
+  it: Decine di guerrieri di terracotta schierati nelle trincee di uno scavo,
+    sotto la copertura metallica di un grande capannone; in fondo, una fila di
+    visitatori
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Xi'an, Cina
+tags:
+  - cina
+  - statue
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.038461538461538464
+  iso: 6400
+  taken_at: 2026-10-22T10:44:05
+  film_simulation: ""

@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Pareti tra le nuvole
+  en: Cliffs among the clouds
+alt:
+  it: Nuvole bianche avvolgono una grande parete rocciosa sopra un pendio erboso
+    punteggiato di abeti
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Olmo
+tags:
+  - montagna
+  - nuvole
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XF55-200mmF3.5-4.8 R LM OIS
+  focal_length: 55
+  focal_length_35: 83
+  aperture: 5.6
+  exposure_time: 0.002380952380952381
+  iso: 250
+  taken_at: 2026-08-30T10:01:13
+  film_simulation: ""

@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Figure di tegola
+  en: Glazed tile figures
+alt:
+  it: Due figure a testa di drago in ceramica smaltata arancione all'angolo di un
+    tetto, sopra tegole tonde decorate a rilievo, contro il cielo blu
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 15
+  focal_length_35: 23
+  aperture: 4.5
+  exposure_time: 0.004
+  iso: 64
+  taken_at: 2026-10-19T10:34:46
+  film_simulation: ""

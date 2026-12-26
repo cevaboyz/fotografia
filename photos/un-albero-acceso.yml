@@ -1,0 +1,19 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Un albero acceso
+  en: One bright tree
+alt:
+  it: Un solo alberello dalle foglie arancioni in mezzo a un versante coperto di
+    arbusti sempreverdi
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Gherardi
+tags:
+  - alberi
+featured: false
+exif:
+  film_simulation: ""

@@ -1,0 +1,27 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Il motoscafo
+  en: The speedboat
+alt:
+  it: Motoscafo bianco con la bandiera cinese che solleva schizzi su un fiume
+    verde, davanti a una parete di roccia coperta di vegetazione
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.002
+  iso: 1600
+  taken_at: 2026-10-25T12:25:29
+  film_simulation: ""

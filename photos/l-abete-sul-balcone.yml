@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: L'abete sul balcone
+  en: The spruce on the ledge
+alt:
+  it: Un abete solitario su un balcone di roccia ed erba, davanti a una grande
+    parete montuosa velata d'azzurro
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: 52 Gallerie
+tags:
+  - alberi
+  - montagna
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XF55-200mmF3.5-4.8 R LM OIS
+  focal_length: 121.8
+  focal_length_35: 183
+  aperture: 5.6
+  exposure_time: 0.0014705882352941176
+  iso: 250
+  taken_at: 2026-08-11T13:02:29
+  film_simulation: ""

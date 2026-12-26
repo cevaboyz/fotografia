@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Camoscio a riposo
+  en: Chamois at rest
+alt:
+  it: Un camoscio sdraiato in una radura erbosa tra arbusti e rocce, con la testa
+    girata di lato
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: 52 Gallerie
+tags:
+  - animali
+  - montagna
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XF55-200mmF3.5-4.8 R LM OIS
+  focal_length: 200
+  focal_length_35: 300
+  aperture: 4.8
+  exposure_time: 0.0033333333333333335
+  iso: 1000
+  taken_at: 2026-08-11T15:56:26
+  film_simulation: ""

@@ -1,0 +1,19 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: In volo sui tetti
+  en: Flying past the rooftops
+alt:
+  it: Un piccolo aereo bianco vola sul lago accanto ai tetti di tegole di un borgo
+    sulla riva, visto dall'alto
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Riva
+tags:
+  - lago
+featured: false
+exif:
+  film_simulation: ""

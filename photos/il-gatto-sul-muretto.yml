@@ -1,0 +1,28 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Il gatto sul muretto
+  en: Cat on the ledge
+alt:
+  it: Gatto bianco con macchie arancioni e scure che si sporge da un muretto di
+    pietra, davanti a una cancellata verde
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Shanghai, Cina
+tags:
+  - cina
+  - animali
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.005555555555555556
+  iso: 320
+  taken_at: 2026-10-26T15:20:06
+  film_simulation: ""

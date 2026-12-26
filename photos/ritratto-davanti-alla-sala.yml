@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+title:
+  it: Ritratto davanti alla Sala
+  en: Portrait by the Hall of Prayer
+alt:
+  it: Donna in abito tradizionale cinese con un copricapo dorato, affacciata a una
+    balaustra di marmo davanti a un grande tempio circolare dai tetti blu
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.003125
+  iso: 160
+  taken_at: 2026-10-21T11:14:14
+  film_simulation: ""
