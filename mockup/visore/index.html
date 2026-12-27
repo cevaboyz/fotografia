@@ -38,7 +38,7 @@
             >AC<span class="logo__caret" aria-hidden="true">_</span></a
           >
           <span class="crumb" aria-hidden="true">fotografia</span>
-          <button class="chip" type="button" data-filter-clear hidden></button>
+          <button class="chip" type="button" data-filter-clear hidden><span data-filter-name></span></button>
           <p class="counter" aria-hidden="true">
             <span class="counter__now roll" data-count-now></span><span class="counter__of">/</span
             ><span class="counter__total" data-count-total></span>
@@ -65,6 +65,7 @@
         <section class="plate" data-plate>
           <h2 class="plate__title roll" data-title></h2>
           <p class="plate__meta roll" data-meta></p>
+          <button class="key plate__retry" type="button" data-retry hidden>riprova</button>
         </section>
 
         <p class="readout" data-readout>
@@ -113,7 +114,7 @@
 
         <figure class="histo" data-p-histo hidden>
           <canvas class="histo__canvas" data-p-canvas width="512" height="120"></canvas>
-          <figcaption><span>ombre</span><span>istogramma calcolato dai pixel di questa foto</span><span>luci</span></figcaption>
+          <figcaption><span>ombre</span><span>istogramma dei pixel di questa foto</span><span>luci</span></figcaption>
         </figure>
 
         <ul class="panel__tags" data-p-tags aria-label="Temi"></ul>

@@ -8,7 +8,8 @@ né le foto né il sito in produzione.
 La galleria vista dal mirino di una fotocamera. Si entra direttamente dentro una fotografia: lo strumento le sta
 intorno e non la copre mai.
 
-- **Mirino**: una foto per schermata. Si scorre in verticale, una foto alla volta.
+- **Mirino**: una foto per schermata. Si scorre in verticale, una foto alla volta: basta un colpo di pollice, oppure
+  trascinare la foto per un tratto e lasciarla.
 - **Messa a fuoco**: è il momento che dà carattere al tutto. Ogni foto arriva sfocata, le parentesi di fuoco si
   stringono sull'inquadratura e lampeggiano in verde quando il file è nitido. Lo stato di caricamento e
   l'effetto coincidono: il verde significa che l'immagine è arrivata davvero.
@@ -39,7 +40,8 @@ Tastiera: frecce per muoversi, `p` provini, `d` dati, `f` solo foto, `Esc` per t
 ## Cosa manca, di proposito
 
 - La pagina inglese e i collegamenti diretti alla singola foto (`#foto=...`).
-- I test automatici del progetto: il mockup ha solo i miei controlli manuali e con il browser.
+- I test automatici del progetto: il mockup è stato controllato con script a parte (tocco, tastiera, sovrapposizioni
+  su 19 formati di schermo, regole di accessibilità), che non fanno parte del repository.
 - La memoria del tema giorno/notte condivisa con il sito.
 
 ## Cosa servirebbe per portarlo in produzione
