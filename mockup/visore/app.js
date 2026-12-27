@@ -388,7 +388,8 @@ function settle() {
 }
 
 function onScroll() {
-  if (state.scrubbing) return;
+  // Under the contact sheet the finder only follows what the sheet decides.
+  if (state.scrubbing || !el.sheet.hidden) return;
   const position = el.reel.scrollTop / state.frameHeight;
   const nearest = clamp(Math.round(position), 0, state.set.length - 1);
   // A little hysteresis, so that a finger resting halfway does not flicker between two frames.
@@ -620,15 +621,26 @@ function measure(url) {
   });
 }
 
+// On a phone the panel sits under the photograph: when its height changes, the photograph has to make room again.
+function refitPanel() {
+  if (!el.finder.style.getPropertyValue('--foot')) return;
+  el.finder.style.setProperty('--foot', `${el.panel.offsetHeight + 12}px`);
+  layout();
+}
+
 async function drawHistogram(photo) {
   const figure = $('[data-p-histo]', el.panel);
   let bins = histograms.get(photo.id);
   if (!bins) {
-    figure.hidden = true;
     try {
       bins = await measure(photo.webp[0].url);
       histograms.set(photo.id, bins);
     } catch {
+      // The pixels cannot be read here: better no histogram than a wrong one.
+      if (current() === photo && !figure.hidden) {
+        figure.hidden = true;
+        refitPanel();
+      }
       return;
     }
   }
@@ -646,12 +658,9 @@ async function drawHistogram(photo) {
     const bar = Math.min(1, count / top) * (height - 2);
     context.fillRect(Math.round(i * step), height - bar, Math.ceil(step) - 1, bar);
   });
-  const wasHidden = figure.hidden;
-  figure.hidden = false;
-  // The panel grew: on a phone the photograph has to make room again.
-  if (wasHidden && el.finder.style.getPropertyValue('--foot')) {
-    el.finder.style.setProperty('--foot', `${el.panel.offsetHeight + 12}px`);
-    layout();
+  if (figure.hidden) {
+    figure.hidden = false;
+    refitPanel();
   }
 }
 
@@ -722,6 +731,9 @@ function setFilter(tag) {
   el.chip.setAttribute('aria-label', `Togli il filtro ${tag}`);
   buildScale();
   markCell();
+  // Frames have left or joined the reel: bring it back onto the photograph in view before anything else reads it.
+  layout();
+  renderHud();
 }
 
 function markCell() {
@@ -833,8 +845,6 @@ function bind() {
   $('[data-close-sheet]').addEventListener('click', () => closeSheet());
   el.chip.addEventListener('click', () => {
     setFilter('');
-    layout();
-    renderHud();
     focus();
   });
   el.theme.addEventListener('click', () => {
