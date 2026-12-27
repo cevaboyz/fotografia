@@ -182,12 +182,14 @@ a {
 }
 
 .key::before {
+  content: '[';
   content: '[' / '';
   color: var(--accent);
   margin-right: 0.125rem;
 }
 
 .key::after {
+  content: ']';
   content: ']' / '';
   color: var(--accent);
   margin-left: 0.125rem;
@@ -250,10 +252,15 @@ a {
 
 .ambient__layer {
   position: absolute;
-  inset: -12%;
+  left: 35%;
+  top: 35%;
+  width: 30%;
+  height: 30%;
   background-size: cover;
   background-position: center;
-  filter: blur(3rem) saturate(1.25);
+  filter: blur(0.75rem) saturate(1.25);
+  transform: scale(4.2);
+  will-change: opacity, transform;
   opacity: 0;
   transition: opacity 0.7s linear;
 }
@@ -443,6 +450,7 @@ a {
 }
 
 .chip::after {
+  content: '×';
   content: '×' / '';
   margin-left: 0.375rem;
 }
