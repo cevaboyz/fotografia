@@ -19,8 +19,8 @@ intorno e non la copre mai.
   aggiunge l'angolo di campo e l'apertura disegnati a partire dai numeri, e l'istogramma calcolato dai pixel.
 - **Provini**: tutte le foto in una pagina, intere e mai ritagliate, con i filtri per tema. Con il tema chiaro
   diventano un tavolo luminoso.
-- **Solo foto**: toglie lo strumento. Su un telefono in verticale una foto orizzontale si corica e riempie lo
-  schermo: basta girare il telefono.
+- **Solo foto**: toglie lo strumento, anche con un tocco sulla fotografia; un altro tocco lo riporta. Su un
+  telefono in verticale una foto orizzontale si corica e riempie lo schermo: basta girare il telefono.
 
 Font, colori e dettagli (logo `AC_`, tasti tra parentesi quadre, linee da 1 px) sono quelli del sito principale.
 
@@ -40,9 +40,15 @@ Tastiera: frecce per muoversi, `p` provini, `d` dati, `f` solo foto, `Esc` per t
 ## Cosa manca, di proposito
 
 - La pagina inglese e i collegamenti diretti alla singola foto (`#foto=...`).
-- I test automatici del progetto: il mockup è stato controllato con script a parte (tocco, tastiera, sovrapposizioni
-  su 19 formati di schermo, regole di accessibilità), che non fanno parte del repository.
+- I test automatici del progetto: il mockup è stato controllato con script a parte (tocco, tastiera, rotella e
+  trackpad, sovrapposizioni su 19 formati di schermo, regole di accessibilità), che non fanno parte del repository.
 - La memoria del tema giorno/notte condivisa con il sito.
+
+## Limiti dei controlli
+
+- Tutte le prove sono state fatte con Chromium su un computer: nessun telefono vero, né Safari né Firefox.
+- Lo scorrimento con il trackpad è stato provato solo con una simulazione dell'inerzia.
+- La fluidità dipende dal dispositivo: qui non si può misurare su un telefono reale.
 
 ## Cosa servirebbe per portarlo in produzione
 

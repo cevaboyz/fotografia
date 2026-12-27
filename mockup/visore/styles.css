@@ -280,6 +280,8 @@ a {
   content: '';
   position: absolute;
   inset: 0;
+  /* The first gradient is for browsers that cannot mix colours: a plainer falloff, the same idea. */
+  background: radial-gradient(ellipse 75% 60% at 50% 45%, transparent 0%, var(--bg) 100%);
   background: radial-gradient(
     ellipse 75% 60% at 50% 45%,
     transparent 0%,
@@ -364,6 +366,32 @@ a {
 .frame.is-sharp .photo img {
   opacity: 1;
   transform: none;
+}
+
+/* A file that did not arrive: the blurred preview stays, with a word and a way to ask again. */
+.photo__missing {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-content: center;
+  justify-items: center;
+  gap: 0.375rem;
+  cursor: default;
+}
+
+.frame.is-missing .photo__missing {
+  display: grid;
+}
+
+.photo__missing p,
+.photo__missing .key {
+  padding: 0 0.75rem;
+  background: var(--bg);
+}
+
+.photo__missing p {
+  padding-block: 0.375rem;
+  font-size: 0.8125rem;
 }
 
 /* A landscape photograph can fill a portrait screen lying on its side: the visitor turns the phone. */
@@ -475,6 +503,7 @@ a {
   top: 0;
   width: 0;
   height: 0;
+  color: var(--muted);
   color: color-mix(in srgb, var(--fg) 55%, transparent);
   transition:
     left 0.34s var(--ease),
@@ -522,6 +551,12 @@ a {
 
 .brackets.is-seeking {
   opacity: 0.6;
+}
+
+/* Stopped on a file that did not come: the second colour of the site, and no hunting. */
+.brackets.is-missing {
+  color: var(--accent-2);
+  opacity: 1;
 }
 
 .brackets.is-locked {
@@ -595,6 +630,7 @@ a {
   right: 0.125rem;
   width: 0.3125rem;
   height: 1px;
+  background: var(--muted);
   background: color-mix(in srgb, var(--fg) 42%, transparent);
   font-style: normal;
   transform-origin: right;
@@ -604,6 +640,7 @@ a {
 
 .scale__ticks i.is-major {
   width: 0.5rem;
+  background: var(--fg);
   background: color-mix(in srgb, var(--fg) 80%, transparent);
 }
 
@@ -846,6 +883,40 @@ body.is-booting .hud {
   bottom: 40%;
 }
 
+/* With only the photograph on screen, one line says how to come back and then goes away. */
+.cue {
+  position: absolute;
+  left: 50%;
+  bottom: calc(1.25rem + var(--safe-b));
+  transform: translateX(-50%);
+  padding: 0.375rem 0.75rem;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s linear;
+}
+
+.cue.is-on {
+  opacity: 0.92;
+}
+
+.cue__mouse {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cue__touch {
+    display: none;
+  }
+
+  .cue__mouse {
+    display: inline;
+  }
+}
+
 /* ---------------------------------------------------------------- shooting data panel */
 
 /* On a phone the panel is a sheet of constant height: it never grows or shrinks from one photograph to the next,
@@ -870,6 +941,24 @@ body.is-booting .hud {
   }
 }
 
+/* When the panel holds more than it shows, its foot fades: the sign that it scrolls. */
+.panel::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 4.5rem;
+  margin-top: -4.5rem;
+  background: linear-gradient(to bottom, transparent, var(--surface) 80%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s linear;
+}
+
+.panel.has-more::after {
+  opacity: 1;
+}
+
 .finder.has-panel .plate,
 .finder.has-panel .readout,
 .finder.has-panel .keys {
@@ -886,7 +975,7 @@ body.is-booting .hud {
 
 .panel__file {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -906,11 +995,12 @@ body.is-booting .hud {
   font-size: 0.8125rem;
 }
 
+/* Four values on one line where they fit; on a narrower panel the last ones go to a second line. */
 .panel__grid {
-  display: grid;
-  grid-template-columns: repeat(4, auto);
+  display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.75rem 1rem;
+  gap: 0.5rem 1rem;
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--line);
@@ -939,9 +1029,10 @@ body.is-booting .hud {
   line-height: 1.5;
 }
 
+/* Side by side where each drawing and its caption have room, one under the other on a very narrow panel. */
 .optics {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   gap: 0.75rem;
   margin-top: 0.75rem;
   padding-top: 0.75rem;
@@ -969,6 +1060,7 @@ body.is-booting .hud {
 }
 
 .optics__fill {
+  fill: var(--accent);
   fill: color-mix(in srgb, var(--accent) 80%, transparent);
   transition: r 0.4s var(--ease);
 }
@@ -1061,7 +1153,7 @@ html.light .sheet {
 }
 
 .sheet__heading {
-  font: 300 clamp(3rem, 15vw, 6.5rem) / 0.92 var(--font-display);
+  font: 300 clamp(3rem, min(15vw, 24vh), 6.5rem) / 0.92 var(--font-display);
   letter-spacing: -0.045em;
 }
 
@@ -1235,7 +1327,7 @@ html.light .cell img {
 /* The top bars are short on a phone: the word "fotografia" gives way when something more useful needs the room. */
 @media (max-width: 29.99rem) {
   .sheet__top .crumb,
-  .hud__top:has(.chip:not([hidden])) .crumb {
+  .hud.has-filter .crumb {
     display: none;
   }
 }
@@ -1365,25 +1457,34 @@ html.light .cell img {
     display: none;
   }
 
+  /* Beside the photograph, not under it: there is no height to spare. The wide gutter of this layout is for
+     the finder, so the panel sets its own padding. */
   .panel {
     left: auto;
     top: 0;
-    width: 19rem;
+    width: min(22rem, 50%);
     height: auto;
+    padding: calc(0.25rem + var(--safe-t)) calc(1rem + var(--safe-r)) calc(0.75rem + var(--safe-b)) 1rem;
     border-top: 0;
     border-left: 1px solid var(--line);
-    padding-left: 1rem;
     animation-name: panel-side;
   }
 
   .finder.has-panel .frame__stage {
-    right: calc(19rem + 1rem);
+    right: calc(min(22rem, 50%) + 1rem);
     left: calc(1rem + var(--safe-l));
   }
 
   .finder.has-panel .scale,
   .finder.has-panel .hud__top {
     visibility: hidden;
+  }
+
+  /* The thin bar and wide gutters above are the finder's. The contact sheet is a page of its own and keeps the
+     measures it has on an upright phone. */
+  .sheet {
+    --bar: 3.25rem;
+    --gutter: 1.375rem;
   }
 }
 
@@ -1570,7 +1671,7 @@ html.light .cell img {
   }
 
   .panel__file {
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
   }
 
   .panel__title {
@@ -1655,9 +1756,68 @@ html.light .cell img {
     right: var(--panel);
   }
 
+  /* A laptop window is short: the panel tightens so that the themes at its foot stay in sight. */
+  @media (max-height: 52rem) {
+    .panel {
+      padding-bottom: 1rem;
+    }
+
+    .panel__title {
+      margin-top: 0.375rem;
+      font-size: 2rem;
+    }
+
+    .panel__where {
+      margin-top: 0.5rem;
+    }
+
+    .panel__grid,
+    .optics,
+    .histo {
+      margin-top: 1rem;
+      padding-top: 1rem;
+    }
+
+    .panel__gear {
+      margin-top: 0.875rem;
+    }
+
+    .optics {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .optics__item {
+      gap: 0.75rem;
+    }
+
+    .optics__svg {
+      width: 3.5rem;
+      height: 2.0625rem;
+    }
+
+    .optics figcaption {
+      font-size: 0.75rem;
+    }
+
+    .optics figcaption b {
+      font-size: 1rem;
+    }
+
+    .histo__canvas {
+      height: 4rem;
+    }
+  }
+
   .finder.has-panel .keys {
     opacity: 1;
     visibility: visible;
+  }
+
+  /* In a corner, where a portrait photograph leaves the screen free. */
+  .cue {
+    left: 2.25rem;
+    bottom: 2.25rem;
+    transform: none;
   }
 
   .sheet {

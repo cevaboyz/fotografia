@@ -58,6 +58,7 @@ const el = {
   title: $('[data-title]'),
   meta: $('[data-meta]'),
   retry: $('[data-retry]'),
+  cue: $('[data-cue]'),
   readout: $('[data-readout]'),
   countNow: $('[data-count-now]'),
   countTotal: $('[data-count-total]'),
@@ -85,12 +86,24 @@ const state = {
   pending: null, // where a run of key presses is heading
   clean: false, // only the photograph, no instrument
   panel: false,
+  resumePanel: false, // the data panel was open when the instrument was put away
   scrubbing: false,
   scrubIndex: 0,
+  view: 'mirino', // or 'provini': set the moment the visitor asks, before the page has changed
+  resizing: false, // the window is changing size: scroll positions mean nothing until the reel is laid out again
+  confirmed: null, // the photograph the brackets last confirmed
+  facts: null, // what the contact sheet says about the whole series
   ambientSide: 0,
 };
 
 const current = () => state.set[state.index];
+
+// What a screen reader hears about the frame in view.
+const spoken = () => {
+  const photo = current();
+  const missing = photo.frame.classList.contains('is-missing') ? '. Il file non è arrivato: riprova.' : '';
+  return `Fotografia ${state.index + 1} di ${state.set.length}: ${photo.title}${missing}`;
+};
 
 // ---------------------------------------------------------------- data
 
@@ -152,14 +165,31 @@ async function loadManifest() {
 }
 
 // The camera writes local time without a zone: read the digits as they are, never through Date parsing.
+function dateParts(takenAt) {
+  const [year, month, day] = takenAt.slice(0, 10).split('-').map(Number);
+  return { year, month: MONTHS[month - 1], day: day === 1 ? '1º' : String(day) };
+}
+
+// The parts of a date are joined by non-breaking spaces, so that a line never ends in the middle of one.
 function shortDate(takenAt) {
   if (!takenAt) return '';
-  const [year, month, day] = takenAt.slice(0, 10).split('-').map(Number);
-  return `${day} ${MONTHS[month - 1]} ${year}`;
+  const { day, month, year } = dateParts(takenAt);
+  return `${day}\u00a0${month}\u00a0${year}`;
 }
 
 function dateAndTime(takenAt) {
-  return takenAt ? `${shortDate(takenAt)}, ore ${takenAt.slice(11, 16)}` : '';
+  return takenAt ? `${shortDate(takenAt)}, ore\u00a0${takenAt.slice(11, 16)}` : '';
+}
+
+// "dall'8 agosto al 27 ottobre 2026": Italian elides the preposition before a number that starts with a vowel sound
+// (8 and 11), and the year is said once when both dates share it.
+function dateSpan(first, last) {
+  const elided = (day) => day === '8' || day === '11';
+  const a = dateParts(first);
+  const b = dateParts(last);
+  if (first.slice(0, 10) === last.slice(0, 10)) return `${elided(a.day) ? "l'" : 'il '}${shortDate(first)}`;
+  const from = `${elided(a.day) ? "dall'" : 'dal '}${a.day}\u00a0${a.month}${a.year === b.year ? '' : `\u00a0${a.year}`}`;
+  return `${from} ${elided(b.day) ? "all'" : 'al '}${shortDate(last)}`;
 }
 
 // ---------------------------------------------------------------- small DOM helpers
@@ -205,6 +235,7 @@ function buildFrame(photo) {
     if (state.moving) sharpen();
     else lock();
   });
+  img.addEventListener('error', () => fileFailed(photo));
   picture.append(img);
   box.append(picture);
   stage.append(box);
@@ -238,6 +269,47 @@ function setSources(photo) {
   }
   photo.img.sizes = sizes;
   photo.img.src = photo.webp[Math.min(1, photo.webp.length - 1)].url;
+}
+
+// A file that does not arrive is asked for once more. If it fails again the frame says so, over its blurred preview,
+// and offers to try again: on a weak connection a frame must not look as if it were loading for ever.
+function fileFailed(photo) {
+  // A sharper file for a new size failed, but one is already on screen: it stays.
+  if (photo.frame.classList.contains('is-loaded')) return;
+  photo.tries = (photo.tries ?? 0) + 1;
+  if (photo.tries < 2) {
+    setTimeout(() => askAgain(photo), 1500);
+    return;
+  }
+  if (!photo.missing) {
+    photo.missing = node('div', 'photo__missing');
+    const key = node('button', 'key', 'riprova');
+    key.type = 'button';
+    key.addEventListener('click', (event) => {
+      event.stopPropagation(); // a tap on this key is not a tap on the photograph
+      retry(photo);
+      // The key goes away with the notice: keep the keyboard on the photographs.
+      el.reel.focus({ preventScroll: true });
+    });
+    photo.missing.append(node('p', '', 'Il file non è arrivato'), key);
+    photo.box.append(photo.missing);
+  }
+  photo.frame.classList.add('is-missing');
+  if (current() !== photo) return;
+  el.live.textContent = spoken();
+  lock();
+}
+
+function askAgain(photo) {
+  // Writing the address again, even unchanged, makes the browser ask for the file again.
+  photo.img.setAttribute('src', photo.img.getAttribute('src'));
+}
+
+function retry(photo) {
+  photo.tries = 0;
+  photo.frame.classList.remove('is-missing');
+  askAgain(photo);
+  if (current() === photo) lock();
 }
 
 // Load the frame in view and its neighbours, so that the next one is already there when the visitor moves.
@@ -275,7 +347,9 @@ function layout() {
     photo.shown = turned ? { w: height, h: width } : { w: width, h: height };
     if (photo.sourced) setSources(photo);
   }
-  state.frameHeight = el.reel.clientHeight || 1;
+  // The exact height, fractions included: on many phones a screen is not a whole number of pixels tall,
+  // and forty frames of rounding would add up to a visible offset.
+  state.frameHeight = el.reel.getBoundingClientRect().height || 1;
   el.reel.scrollTo({ top: state.index * state.frameHeight, behavior: 'instant' });
   loadAround(state.index);
   placeBrackets(current(), REST);
@@ -345,6 +419,8 @@ function seek() {
   clearTimeout(lockTimer);
   el.brackets.classList.remove('is-locked');
   el.brackets.classList.add('is-seeking');
+  // Hunting for a file that is on its way, or stopped on one that did not come.
+  el.brackets.classList.toggle('is-missing', Boolean(current()?.frame.classList.contains('is-missing')));
   placeBrackets(current(), seekMargin());
 }
 
@@ -356,7 +432,13 @@ function lock() {
     seek();
     return;
   }
-  el.brackets.classList.remove('is-seeking', 'is-locked');
+  // Already confirmed, and the brackets never left it: a touch that goes nowhere is not an arrival.
+  if (state.confirmed === photo && !el.brackets.classList.contains('is-seeking')) {
+    placeBrackets(photo, REST);
+    return;
+  }
+  state.confirmed = photo;
+  el.brackets.classList.remove('is-seeking', 'is-locked', 'is-missing');
   placeBrackets(photo, REST);
   // Restart the confirmation blink even when two frames lock in quick succession.
   void el.brackets.offsetWidth;
@@ -395,7 +477,7 @@ function renderHud() {
   el.mark.style.top = `${total > 1 ? (state.index / (total - 1)) * 100 : 50}%`;
   el.scale.setAttribute('aria-valuenow', String(state.index + 1));
   el.scale.setAttribute('aria-valuetext', `Fotografia ${state.index + 1} di ${total}: ${photo.title}`);
-  el.live.textContent = `Fotografia ${state.index + 1} di ${total}: ${photo.title}`;
+  el.live.textContent = spoken();
 
   ambient(photo);
   shapeHud();
@@ -416,38 +498,91 @@ function ambient(photo) {
 
 let settleTimer = 0;
 let pendingTimer = 0;
+let homing = 0;
+let seenAt = null; // where the reel was at the last look, to tell rest from a quiet moment
+let stillFor = 0; // how many looks in a row found it there
 
 function select(index) {
   if (index === state.index) return;
   state.index = index;
   el.finder.classList.add('has-moved');
+  // A file that failed while it was being fetched ahead gets another chance now that the visitor is here.
+  if (current().frame.classList.contains('is-missing')) retry(current());
   renderHud();
   loadAround(index);
   seek();
   sharpen();
 }
 
-function settle() {
-  // A finger resting on the glass has not finished: wait for it to lift.
-  if (state.touching) return;
-  // The reel must come to rest on a whole frame. A cut made while it was still sliding can leave it a little off:
-  // bring it home, and settle again when it gets there.
-  const home = state.index * state.frameHeight;
-  if (Math.abs(el.reel.scrollTop - home) > 1) {
-    el.reel.scrollTo({ top: home, behavior: reduced.matches ? 'instant' : 'smooth' });
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(settle, 160);
-    return;
-  }
+// The reel has come to rest on the frame in view.
+function rest() {
+  homing = 0;
+  seenAt = null;
   state.moving = false;
   // A run of key presses is over only when the reel has reached the frame it was heading for.
   if (state.pending === state.index) state.pending = null;
   lock();
 }
 
+// The reel must rest on a whole frame. A cut made while it was still sliding can leave it a little off:
+// bring it home, and look again when it gets there. Twice at most: if the browser will not hold it there,
+// take the frame as it lies rather than push against it for ever.
+function bringHome() {
+  if (homing >= 2) {
+    rest();
+    return;
+  }
+  homing += 1;
+  seenAt = null;
+  el.reel.scrollTo({ top: state.index * state.frameHeight, behavior: reduced.matches ? 'instant' : 'smooth' });
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(settle, 160);
+}
+
+const offFrame = () => Math.abs(el.reel.scrollTop - state.index * state.frameHeight) > 2;
+
+// Has the reel stopped? Asked a moment after its last news, and again until the answer is sure.
+function settle() {
+  // A finger resting on the glass has not finished: wait for it to lift.
+  if (state.touching) return;
+  // On a busy page the news from the reel comes late and in bunches, and a quiet moment is not yet rest.
+  // Rest is the same position seen twice, a moment apart.
+  const top = el.reel.scrollTop;
+  if (top !== seenAt) {
+    seenAt = top;
+    stillFor = 0;
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle, 90);
+    return;
+  }
+  if (!offFrame()) {
+    rest();
+    return;
+  }
+  // Still, but not on a whole frame. A ride that was asked for may not have begun yet on a slow page, and where
+  // the browser reports the end of a scroll that report is the one to trust: give both the time to come.
+  stillFor += 1;
+  const riding = state.pending != null && state.pending !== state.index;
+  if (stillFor < (riding || 'onscrollend' in window ? 8 : 1)) {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle, 90);
+    return;
+  }
+  bringHome();
+}
+
+// The browser says a scroll is over, where it can. On a whole frame that is rest, for sure and at once.
+// Anywhere else something is about to move the reel again (a ride that was asked for, the browser's own snap):
+// the slower look above decides.
+function onScrollEnd() {
+  if (state.scrubbing || state.resizing || state.touching || state.view !== 'mirino' || offFrame()) return;
+  clearTimeout(settleTimer);
+  rest();
+}
+
 function onScroll() {
   // Under the contact sheet the finder only follows what the sheet decides.
-  if (state.scrubbing || !el.sheet.hidden) return;
+  if (state.scrubbing || state.resizing || state.view !== 'mirino') return;
   state.moving = true;
   const position = el.reel.scrollTop / state.frameHeight;
   const nearest = clamp(Math.round(position), 0, state.set.length - 1);
@@ -461,18 +596,21 @@ function go(index) {
   if (!state.set.length) return;
   const target = clamp(index, 0, state.set.length - 1);
   if (target === state.index && state.pending == null) return;
+  // A far jump is a cut, not a ride: sliding past dozens of frames would load every one of them for nothing.
+  if (reduced.matches || Math.abs(target - state.index) > 2) jump(target);
+  else ride(target);
+}
+
+// A smooth ride to a frame nearby. Where it is heading is remembered until it gets there, so that the next step
+// starts from there and a slow start is not taken for rest.
+function ride(target) {
   state.pending = target;
   // Whatever happens to the scroll, a heading that is not reached is forgotten after a moment.
   clearTimeout(pendingTimer);
   pendingTimer = setTimeout(() => {
     state.pending = null;
   }, 1500);
-  // A far jump is a cut, not a ride: sliding past dozens of frames would load every one of them for nothing.
-  if (reduced.matches || Math.abs(target - state.index) > 2) {
-    jump(target);
-    return;
-  }
-  el.reel.scrollTo({ top: target * state.frameHeight, behavior: 'smooth' });
+  el.reel.scrollTo({ top: target * state.frameHeight, behavior: reduced.matches ? 'instant' : 'smooth' });
 }
 
 // One step from where a run of key presses is heading, not from where the reel happens to be:
@@ -489,6 +627,14 @@ function jump(index) {
   state.moving = false;
   state.pending = null;
   lock();
+  // A cut made while the reel was still sliding can land a little off the frame: look again in a moment and,
+  // if nothing else has taken the reel since, put it right.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (state.pending != null || state.touching || state.scrubbing || state.view !== 'mirino' || !offFrame()) return;
+      el.reel.scrollTo({ top: state.index * state.frameHeight, behavior: 'instant' });
+    }),
+  );
 }
 
 // Native snapping only moves on when a frame is flicked or dragged past its middle. A thumb that drags a clear
@@ -538,8 +684,9 @@ function bindTouch() {
         const now = el.reel.scrollTop;
         const carried = Math.sign(now - lifted) === direction && Math.abs(now - lifted) > 6;
         const there = Math.abs(now - target * height) < 2;
-        if (carried || there || state.scrubbing || !el.sheet.hidden) return;
-        el.reel.scrollTo({ top: target * height, behavior: reduced.matches ? 'instant' : 'smooth' });
+        // Nor if the finger is back on the glass, or the visitor has gone elsewhere in the meantime.
+        if (carried || there || state.touching || state.scrubbing || state.view !== 'mirino') return;
+        ride(target);
       }, 70);
     },
     { passive: true },
@@ -595,6 +742,8 @@ function scrubTo(index) {
   if (el.scrubN.textContent !== pad(index + 1)) navigator.vibrate?.(4);
   el.scrubN.textContent = pad(index + 1);
   el.scrubTitle.textContent = photo.title;
+  // The counter in the bar says the same number as the large one, without its rolling: the thumb is faster than that.
+  el.countNow.replaceChildren(node('span', 'roll__cur', pad(index + 1)));
   el.mark.style.top = `${state.set.length > 1 ? (index / (state.set.length - 1)) * 100 : 50}%`;
   placeBrackets(photo, seekMargin());
 }
@@ -633,22 +782,36 @@ function bindScale() {
 
 // ---------------------------------------------------------------- only the photograph
 
+let cueTimer = 0;
+
 function setClean(on) {
-  if (on && !state.set.length) return;
+  if (on === state.clean || (on && !state.set.length)) return;
+  // The data panel gives way to the photograph and comes back with the instrument.
+  const resume = !on && state.resumePanel;
+  state.resumePanel = on && state.panel;
   if (on && state.panel) setPanel(false);
   // The key that was pressed is about to disappear with the instrument: keep the keyboard on the photographs.
   const stranded = on && el.hud.contains(document.activeElement);
   state.clean = on;
   el.finder.classList.toggle('is-clean', on);
+  // Say once how to come back, then leave the photograph alone.
+  clearTimeout(cueTimer);
+  el.cue.classList.toggle('is-on', on);
+  if (on) cueTimer = setTimeout(() => el.cue.classList.remove('is-on'), 2400);
+  el.live.textContent = on ? 'Solo la fotografia. Un tocco, o il tasto Esc, riporta il mirino.' : `Mirino. ${spoken()}`;
   layout();
   if (stranded) el.reel.focus({ preventScroll: true });
+  if (resume) setPanel(true);
 }
 
 // ---------------------------------------------------------------- shooting data panel
 
 function setPanel(on) {
   if (on && !state.set.length) return;
-  if (on && state.clean) setClean(false);
+  if (on && state.clean) {
+    state.resumePanel = false;
+    setClean(false);
+  }
   const hadFocus = el.panel.contains(document.activeElement);
   state.panel = on;
   el.panel.hidden = !on;
@@ -661,12 +824,18 @@ function setPanel(on) {
   if (stacked) el.finder.style.setProperty('--foot', `${el.panel.offsetHeight + 12}px`);
   else el.finder.style.removeProperty('--foot');
   layout();
+  if (on) markMore();
   if (!on && hadFocus) el.panelKey.focus({ preventScroll: true });
+}
+
+// A sheet that holds more than it shows says so: its foot fades until the end is reached.
+function markMore() {
+  el.panel.classList.toggle('has-more', el.panel.scrollHeight - el.panel.scrollTop - el.panel.clientHeight > 8);
 }
 
 function fillPanel(photo) {
   if (!photo) return;
-  $('[data-p-file]', el.panel).textContent = `~/fotografia/${photo.id}`;
+  $('[data-p-file]', el.panel).textContent = `${photo.id}.jpg`;
   $('[data-p-title]', el.panel).textContent = photo.title;
   $('[data-p-where]', el.panel).textContent =
     [photo.location, dateAndTime(photo.takenAt)].filter(Boolean).join(', ') || 'senza luogo né data';
@@ -693,6 +862,7 @@ function fillPanel(photo) {
 
   drawOptics(photo);
   drawHistogram(photo);
+  markMore();
 
   $('[data-p-tags]', el.panel).replaceChildren(
     ...photo.tags.map((tag) => {
@@ -799,9 +969,20 @@ async function drawHistogram(photo) {
     context.fillRect(Math.round(i * barWidth), height - bar, Math.ceil(barWidth) - 1, bar);
   });
   figure.hidden = false;
+  markMore();
 }
 
 // ---------------------------------------------------------------- contact sheet
+
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// With a theme on, the sheet says what the frames left in the dark are and what choosing one does.
+function renderStats() {
+  if (!state.facts) return;
+  el.stats.textContent = state.filter
+    ? `${count(state.set.length, 'fotogramma', 'fotogrammi')} su ${state.photos.length} per il tema «${state.filter}». Gli altri restano in ombra: sceglierne uno toglie il filtro.`
+    : state.facts;
+}
 
 function buildSheet() {
   const places = new Set(state.photos.map((photo) => photo.location).filter(Boolean));
@@ -809,8 +990,10 @@ function buildSheet() {
     .map((photo) => photo.takenAt)
     .filter(Boolean)
     .sort();
-  const span = dates.length ? `, dal ${shortDate(dates[0])} al ${shortDate(dates.at(-1))}` : '';
-  el.stats.textContent = `${state.photos.length} fotogrammi in ${places.size} luoghi${span}. Tocca un fotogramma per guardarlo nel mirino.`;
+  const where = places.size ? ` in ${count(places.size, 'luogo', 'luoghi')}` : '';
+  const when = dates.length ? `, ${dateSpan(dates[0], dates.at(-1))}` : '';
+  state.facts = `${count(state.photos.length, 'fotogramma', 'fotogrammi')}${where}${when}. Scegli un fotogramma per guardarlo nel mirino.`;
+  renderStats();
 
   const counts = new Map();
   for (const photo of state.photos) for (const tag of photo.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
@@ -865,6 +1048,8 @@ function setFilter(tag) {
   state.index = Math.max(0, state.set.indexOf(keep));
   for (const button of $$('.tag', el.tags)) button.setAttribute('aria-pressed', String(button.dataset.tag === tag));
   el.chip.hidden = !tag;
+  el.hud.classList.toggle('has-filter', Boolean(tag));
+  renderStats();
   el.chipName.textContent = tag;
   el.chip.setAttribute('aria-label', `${tag}: togli il filtro`);
   buildScale();
@@ -885,10 +1070,20 @@ function markCell() {
 
 // Move between the two views carrying the photograph across, where the browser can.
 // "update" changes the page; "after" runs when the new view is fully there.
+let changing = null; // a view change that was asked for and has not reached the page yet
+
 function swapView(update, from, to, after) {
-  if (!document.startViewTransition || reduced.matches) {
+  const plainly = () => {
     update();
     after?.();
+  };
+  if (changing) {
+    // A second change before the first has reached the page: let the first one land, then make this one plainly.
+    changing.then(plainly);
+    return;
+  }
+  if (!document.startViewTransition || reduced.matches) {
+    plainly();
     return;
   }
   from.style.viewTransitionName = 'shot';
@@ -897,14 +1092,21 @@ function swapView(update, from, to, after) {
     update();
     to.style.viewTransitionName = 'shot';
   });
-  transition.finished.finally(() => {
+  const nothing = () => {};
+  changing = transition.updateCallbackDone.catch(nothing).then(() => {
+    changing = null;
+  });
+  // A transition cut short by the next one is not an error here: the page has changed all the same.
+  transition.ready.catch(nothing);
+  transition.finished.catch(nothing).then(() => {
     to.style.viewTransitionName = '';
     after?.();
   });
 }
 
 function openSheet(tag) {
-  if (!state.set.length) return;
+  if (!state.set.length || state.view === 'provini') return;
+  state.view = 'provini';
   if (typeof tag === 'string' && tag !== state.filter) setFilter(tag);
   if (state.clean) setClean(false);
   const photo = current();
@@ -926,6 +1128,8 @@ function openSheet(tag) {
 }
 
 function closeSheet(photo = current()) {
+  if (state.view !== 'provini') return;
+  state.view = 'mirino';
   swapView(
     () => {
       el.sheet.hidden = true;
@@ -948,6 +1152,7 @@ function closeSheet(photo = current()) {
 }
 
 function pickFromSheet(photo) {
+  if (state.view !== 'provini') return;
   // A frame outside the theme in use: the choice of the visitor wins and the theme is dropped.
   if (!state.set.includes(photo)) setFilter('');
   closeSheet(photo);
@@ -955,32 +1160,73 @@ function pickFromSheet(photo) {
 
 // ---------------------------------------------------------------- input
 
-function bind() {
-  el.reel.addEventListener('scroll', onScroll, { passive: true });
-  bindTouch();
-
-  // A mouse wheel moves a few lines at a time and would never get past half a frame: one notch, one frame.
-  let wheelSum = 0;
-  let wheelLock = 0;
+// One gesture, one frame. A mouse wheel sends one event for each notch; a trackpad sends a stream that goes on by
+// inertia well after the fingers have left it. After a step the stream is ignored until it stops, or picks up speed
+// again (the fingers pushed once more), or holds its speed after a while (a wheel that keeps being turned: inertia
+// always slows down). Times are the events' own: when the page is busy they reach it late and in bunches, and the
+// time of arrival would show pauses that never were.
+function bindWheel() {
+  const speeds = []; // pixels per millisecond of the last events of the stream
+  const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+  let sum = 0;
+  let armed = true;
+  let lastAt = -Infinity;
+  let stepAt = 0;
   el.reel.addEventListener(
     'wheel',
     (event) => {
-      if (event.ctrlKey) return;
+      // A pinch, or a sideways swipe: those belong to the browser (zoom, back and forward).
+      if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
       event.preventDefault();
-      const now = performance.now();
-      if (now < wheelLock) return;
-      wheelSum += event.deltaY;
-      if (Math.abs(wheelSum) < 40) return;
-      step(Math.sign(wheelSum));
-      wheelSum = 0;
-      wheelLock = now + 650;
+      const at = event.timeStamp;
+      // Some browsers count a mouse wheel in lines or pages.
+      const delta = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? innerHeight : 1);
+      const gap = at - lastAt;
+      lastAt = at;
+      if (gap > 140) {
+        // Silence: whatever comes now is a new gesture.
+        armed = true;
+        sum = 0;
+        speeds.length = 0;
+      }
+      speeds.push(Math.abs(delta) / (speeds.length ? clamp(gap, 8, 140) : 16));
+      if (speeds.length > 12) speeds.shift();
+      if (!armed) {
+        if (speeds.length < 8) return;
+        const since = at - stepAt;
+        const recent = middle(speeds.slice(-4));
+        const before = middle(speeds.slice(0, 4));
+        const pushedAgain = since > 350 && recent >= 0.4 && recent > before * 1.5;
+        const stillTurning = since > 650 && recent >= 0.6 && recent > before * 0.9;
+        if (!pushedAgain && !stillTurning) return;
+        armed = true;
+        sum = 0;
+        speeds.length = 0;
+      }
+      sum += delta;
+      if (Math.abs(sum) < 40) return;
+      step(Math.sign(sum));
+      armed = false;
+      stepAt = at;
+      sum = 0;
     },
     { passive: false },
   );
+}
 
+function bind() {
+  el.reel.addEventListener('scroll', onScroll, { passive: true });
+  el.reel.addEventListener('scrollend', onScrollEnd, { passive: true });
+  bindTouch();
+
+  bindWheel();
+
+  // A tap on the photograph leaves it alone on the screen; from there a tap anywhere brings the instrument back.
   el.reel.addEventListener('click', (event) => {
-    if (event.target.closest('.photo')) setClean(!state.clean);
+    if (state.clean) setClean(false);
+    else if (event.target.closest('.photo')) setClean(true);
   });
+  el.panel.addEventListener('scroll', markMore, { passive: true });
 
   for (const button of $$('[data-toggle-panel]')) button.addEventListener('click', () => setPanel(!state.panel));
   $('[data-toggle-clean]').addEventListener('click', () => setClean(true));
@@ -1003,7 +1249,7 @@ function bind() {
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const onControl = event.target.closest?.('button, a, input');
-    if (!el.sheet.hidden) {
+    if (state.view === 'provini') {
       if (event.key === 'Escape') closeSheet();
       return;
     }
@@ -1029,12 +1275,23 @@ function bind() {
     event.preventDefault();
   });
 
+  // When the window changes size (a phone is turned) every frame changes height, and the browser moves the reel
+  // before this page can: until the reel is back on its photograph, what it reports is ignored.
+  // The connection is back: ask again for the files that did not arrive.
+  addEventListener('online', () => {
+    for (const photo of state.photos) if (photo.frame?.classList.contains('is-missing')) retry(photo);
+  });
+
   let resizeFrame = 0;
   addEventListener('resize', () => {
+    state.resizing = true;
     cancelAnimationFrame(resizeFrame);
     resizeFrame = requestAnimationFrame(() => {
       if (state.panel) setPanel(true);
       else layout();
+      resizeFrame = requestAnimationFrame(() => {
+        state.resizing = false;
+      });
     });
   });
 }
@@ -1044,10 +1301,10 @@ function bind() {
 function fail() {
   document.body.classList.remove('is-booting');
   el.finder.classList.add('is-failed');
-  roll(el.title, 'Non riesco a caricare le fotografie');
+  roll(el.title, 'Le fotografie non si caricano');
   roll(el.meta, 'Controlla la connessione e riprova.');
   el.retry.hidden = false;
-  el.live.textContent = 'Non riesco a caricare le fotografie. Controlla la connessione e riprova.';
+  el.live.textContent = 'Le fotografie non si caricano. Controlla la connessione e riprova.';
 }
 
 async function boot() {
