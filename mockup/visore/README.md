@@ -1,0 +1,49 @@
+# Mockup "Visore"
+
+Proposta di nuova interfaccia per la galleria. È un mockup: non entra nella build, non viene pubblicato e non tocca
+né le foto né il sito in produzione.
+
+## L'idea
+
+La galleria vista dal mirino di una fotocamera. Si entra direttamente dentro una fotografia: lo strumento le sta
+intorno e non la copre mai.
+
+- **Mirino**: una foto per schermata. Si scorre in verticale, una foto alla volta.
+- **Messa a fuoco**: è il momento che dà carattere al tutto. Ogni foto arriva sfocata, le parentesi di fuoco si
+  stringono sull'inquadratura e lampeggiano in verde quando il file è nitido. Lo stato di caricamento e
+  l'effetto coincidono: il verde significa che l'immagine è arrivata davvero.
+- **Scala dei fotogrammi**: sul bordo destro c'è una tacca per ogni foto. Trascinando il dito lungo la scala
+  la serie scorre veloce, con il numero del fotogramma in grande.
+- **Dati**: tempo, diaframma, ISO e focale sotto la foto, come in un mirino elettronico. Il pannello `[dati]`
+  aggiunge l'angolo di campo e l'apertura disegnati a partire dai numeri, e l'istogramma calcolato dai pixel.
+- **Provini**: tutte le foto in una pagina, intere e mai ritagliate, con i filtri per tema. Con il tema chiaro
+  diventano un tavolo luminoso.
+- **Solo foto**: toglie lo strumento. Su un telefono in verticale una foto orizzontale si corica e riempie lo
+  schermo: basta girare il telefono.
+
+Font, colori e dettagli (logo `AC_`, tasti tra parentesi quadre, linee da 1 px) sono quelli del sito principale.
+
+## Provarlo in locale
+
+Dalla cartella del repository:
+
+```bash
+node scripts/serve.js mockup/visore 4180
+```
+
+Poi apri `http://127.0.0.1:4180/`. Le fotografie arrivano dalla galleria pubblicata, quindi serve la connessione.
+Per provarlo come su un telefono: strumenti per sviluppatori del browser, vista dispositivo, 390 x 844.
+
+Tastiera: frecce per muoversi, `p` provini, `d` dati, `f` solo foto, `Esc` per tornare indietro.
+
+## Cosa manca, di proposito
+
+- La pagina inglese e i collegamenti diretti alla singola foto (`#foto=...`).
+- I test automatici del progetto: il mockup ha solo i miei controlli manuali e con il browser.
+- La memoria del tema giorno/notte condivisa con il sito.
+
+## Cosa servirebbe per portarlo in produzione
+
+- Riscrivere `site/` con questa struttura e adeguare i test end-to-end.
+- Nessuna modifica alla build delle immagini né al manifest: il mockup legge già quello attuale.
+- La Content-Security-Policy resta quella di oggi: il mockup gira con la stessa regola.

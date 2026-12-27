@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#060914" />
+    <!-- The same policy as the live gallery: the design must not need anything more than this. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://cevaboyz.github.io; connect-src 'self' https://cevaboyz.github.io; base-uri 'none'; form-action 'none'"
+    />
+    <title>Fotografia, mockup Visore | Andrea Castagna</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="is-booting" data-view="mirino">
+    <div class="ambient" aria-hidden="true">
+      <div class="ambient__layer" data-ambient></div>
+      <div class="ambient__layer" data-ambient></div>
+    </div>
+
+    <main class="finder" id="mirino" data-finder>
+      <h1 class="sr-only">Fotografia</h1>
+
+      <ol class="reel" data-reel tabindex="0" aria-label="Fotografie, una per schermata"></ol>
+
+      <div class="scrub" data-scrub hidden aria-hidden="true">
+        <div class="scrub__preview" data-scrub-preview></div>
+        <p class="scrub__n" data-scrub-n></p>
+        <p class="scrub__title" data-scrub-title></p>
+      </div>
+
+      <div class="hud" data-hud data-shape="tall">
+        <header class="hud__top">
+          <a class="logo" href="https://www.andreacastagna.info/" aria-label="AC, Andrea Castagna: home"
+            >AC<span class="logo__caret" aria-hidden="true">_</span></a
+          >
+          <span class="crumb" aria-hidden="true">fotografia</span>
+          <button class="chip" type="button" data-filter-clear hidden></button>
+          <p class="counter" aria-hidden="true">
+            <span class="counter__now roll" data-count-now></span><span class="counter__of">/</span
+            ><span class="counter__total" data-count-total></span>
+          </p>
+        </header>
+
+        <div class="brackets" data-brackets aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+        <div
+          class="scale"
+          data-scale
+          role="slider"
+          tabindex="0"
+          aria-label="Posizione nella serie"
+          aria-orientation="vertical"
+          aria-valuemin="1"
+          aria-valuemax="1"
+          aria-valuenow="1"
+        >
+          <div class="scale__ticks" data-scale-ticks aria-hidden="true"></div>
+          <div class="scale__mark" data-scale-mark aria-hidden="true"></div>
+        </div>
+
+        <section class="plate" data-plate>
+          <h2 class="plate__title roll" data-title></h2>
+          <p class="plate__meta roll" data-meta></p>
+        </section>
+
+        <p class="readout" data-readout>
+          <span class="roll" data-read="focal"></span>
+          <span class="roll" data-read="aperture"></span>
+          <span class="roll" data-read="shutter"></span>
+          <span class="roll" data-read="iso"></span>
+        </p>
+
+        <nav class="keys" aria-label="Viste">
+          <button class="key" type="button" data-open-sheet>provini</button>
+          <button class="key" type="button" data-toggle-clean>solo foto</button>
+          <button class="key" type="button" data-toggle-panel aria-expanded="false" aria-controls="dati">dati</button>
+        </nav>
+
+        <p class="hint" data-hint aria-hidden="true">scorri</p>
+      </div>
+
+      <aside class="panel" id="dati" data-panel aria-label="Dati di scatto" hidden>
+        <div class="panel__head">
+          <p class="panel__file" data-p-file></p>
+          <button class="key" type="button" data-toggle-panel>chiudi</button>
+        </div>
+        <h2 class="panel__title" data-p-title></h2>
+        <p class="panel__where" data-p-where></p>
+
+        <dl class="panel__grid" data-p-grid></dl>
+        <p class="panel__gear" data-p-gear></p>
+
+        <div class="optics" data-p-optics hidden>
+          <figure class="optics__item" data-p-field>
+            <svg class="optics__svg" viewBox="0 0 96 56" aria-hidden="true" focusable="false">
+              <path class="optics__fill" data-field-fill d=""></path>
+              <path class="optics__line" data-field-line d=""></path>
+            </svg>
+            <figcaption data-field-text></figcaption>
+          </figure>
+          <figure class="optics__item" data-p-iris>
+            <svg class="optics__svg" viewBox="0 0 96 56" aria-hidden="true" focusable="false">
+              <circle class="optics__line" cx="48" cy="28" r="25"></circle>
+              <circle class="optics__fill" data-iris-hole cx="48" cy="28" r="0"></circle>
+            </svg>
+            <figcaption data-iris-text></figcaption>
+          </figure>
+        </div>
+
+        <figure class="histo" data-p-histo hidden>
+          <canvas class="histo__canvas" data-p-canvas width="512" height="120"></canvas>
+          <figcaption><span>ombre</span><span>istogramma calcolato dai pixel di questa foto</span><span>luci</span></figcaption>
+        </figure>
+
+        <ul class="panel__tags" data-p-tags aria-label="Temi"></ul>
+      </aside>
+
+      <p class="sr-only" aria-live="polite" data-live></p>
+    </main>
+
+    <main class="sheet" id="provini" data-sheet hidden>
+      <header class="sheet__top">
+        <a class="logo" href="https://www.andreacastagna.info/" aria-label="AC, Andrea Castagna: home"
+          >AC<span class="logo__caret" aria-hidden="true">_</span></a
+        >
+        <span class="crumb" aria-hidden="true">fotografia</span>
+        <button class="key sheet__theme" type="button" data-theme>tavolo luminoso</button>
+        <button class="key" type="button" data-close-sheet>chiudi</button>
+      </header>
+
+      <div class="sheet__intro">
+        <h2 class="sheet__heading">Provini</h2>
+        <p class="sheet__stats" data-stats></p>
+      </div>
+
+      <div class="tags" data-tags role="group" aria-label="Filtra per tema"></div>
+
+      <ol class="strip" data-strip></ol>
+
+      <footer class="sheet__foot">
+        <p>© 2026 Andrea Castagna. Tutti i diritti riservati.</p>
+        <p>
+          <a href="https://www.andreacastagna.info/">Home</a>
+          <a href="https://www.andreacastagna.info/privacy/">Privacy</a>
+          <a href="https://www.andreacastagna.info/fotografia/en/" lang="en" hreflang="en">English</a>
+        </p>
+      </footer>
+    </main>
+
+    <noscript><p class="noscript">La galleria ha bisogno di JavaScript per caricare le fotografie.</p></noscript>
+  </body>
+</html>
