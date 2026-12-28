@@ -78,8 +78,8 @@ async function arrive() {
   const results = JSON.parse(await read('arrivo.json'));
   return {
     ...results,
-    ids: results.ready.map(({ id }) => id),
-    why: Object.fromEntries(results.stopped.map(({ photo, reasons }) => [photo, reasons.join('; ')])),
+    ids: results.ready?.map(({ id }) => id),
+    why: Object.fromEntries((results.stopped ?? []).map(({ photo, reasons }) => [photo, reasons.join('; ')])),
     files: await read('files'),
     sent: (await readdir(path.join(out, 'photos'))).sort(),
     commit: await read('commit'),
@@ -163,14 +163,14 @@ test('a text file with the name of the photograph completes or corrects the comm
   await send({ 'Lago Nero.jpg': 'alba-in-quota.jpg' }, 'Add files via upload\n\ntitolo: Lgo Nero\nluogo: Gleno\nnota: di Mario');
   const { stopped: first } = await arrive();
   assert.match(first[0].template, /\n# nota: di Mario\n$/);
-  await send({ 'lago nero.txt': 'titolo: Lago Nero\ndescrizione: Un lago\nluogo:\n' }, 'Create lago nero.txt');
+  await send({ 'lago nero.txt': 'titolo: Lago Nero\ndescrizione: Un lago\nluogo:\n# nota: di Mario\n' }, 'Create lago nero.txt');
   const { ready, stopped, orphans, moves } = await arrive();
   assert.deepEqual([stopped, orphans], [[], []]);
   assert.equal(ready[0].id, 'lago-nero');
   assert.equal(ready[0].sha, await git(inbox, 'rev-parse', 'HEAD'));
   const data = await sidecar('lago-nero');
   assert.equal(data.title.it, 'Lago Nero');
-  assert.equal(data.location, 'Gleno'); // an empty line does not erase what was there
+  assert.equal(data.location, ''); // what was taken away is gone, though the commit still says it
   assert.deepEqual(moves, [
     'Lago Nero.jpg',
     await blob('Lago Nero.jpg'),
@@ -187,10 +187,14 @@ test('the same file sent again only to write the lines: they count, though nothi
   await send({ 'x.jpg': 'alba-in-quota.jpg' }, `Add files via upload\n\n${FOUR}`);
   assert.equal(await git(inbox, 'show', '--name-only', '--format='), '', 'the commit is empty');
   assert.deepEqual((await arrive()).ids, ['lago-nero-all-alba']);
-  // And the newest words win, wherever they were written.
-  await send({ 'x.txt': 'titolo: Lgo' }, 'Create x.txt');
+  // And the newest words win, wherever they were written: whole, or after a yes.
+  await send({ 'x.txt': 'titolo: Lgo\ndescrizione: Un lago\nluogo: Gleno' }, 'Create x.txt');
+  assert.equal((await arrive()).ready[0].title, 'Lgo');
   await send({ 'x.jpg': 'alba-in-quota.jpg' }, 'Add files via upload\n\ntitolo: Lago');
-  assert.equal((await arrive()).ready[0].title, 'Lago');
+  const { stopped } = await arrive();
+  assert.equal(stopped[0].template, 'titolo: Lago\ndescrizione: Un lago\nluogo: Gleno\ntemi: nebbia, lago\n');
+  await send({ 'x.jpg': 'alba-in-quota.jpg' }, 'Add files via upload\n\ntitolo: Lago\ndescrizione: Un altro lago');
+  assert.deepEqual((await arrive()).ready[0].shown, { title: { it: 'Lago' }, alt: { it: 'Un altro lago' } });
 });
 
 test('several photographs in one go, each under its own name; without the right name they wait', async () => {
@@ -268,12 +272,65 @@ test('new words for a photograph that is already there are never thrown away in 
   await file(await arrive());
   // The same photograph, the same title, another description.
   await send({ 'y.jpg': 'alba-in-quota.jpg' }, `Add files via upload\n\n${FOUR.replace('Lago alpino', 'Laghetto')}`);
-  assert.match((await arrive()).why['y.jpg'], /è già nella galleria, con altri testi[\s\S]*sostituisce: lago-nero-all-alba/);
+  const { why, stopped } = await arrive();
+  assert.match(
+    why['y.jpg'],
+    /è già nella galleria, con altri testi[\s\S]*cancella questa foto da qui[\s\S]*sostituisce: lago-nero-all-alba/,
+  );
+  // The line alone would leave out the words written before: it is asked, not guessed.
   await send({ 'y.txt': 'sostituisce: lago-nero-all-alba' }, 'Create y.txt');
+  assert.match((await arrive()).why['y.jpg'], /prima avevi scritto anche «titolo», «descrizione»/);
+  await send({ 'y.txt': `${stopped[0].template}sostituisce: lago-nero-all-alba` }, 'Update y.txt');
   const { ready, files } = await arrive();
   assert.equal(ready[0].already, false);
   assert.match(files, /lago-nero-all-alba\.yml/);
   assert.equal((await sidecar('lago-nero-all-alba')).alt.it, 'Laghetto con il riflesso delle cime');
+});
+
+test('what is taken away in the page is not published, whatever it was', async () => {
+  const words =
+    'titolo: Prova\nluogo: Via Roma 12, casa di Mario\ndidascalia: Mario nel suo giardino\ndata: ottobre 2026\nsostituisce: Nessuna';
+  await send({ 'x.jpg': 'alba-in-quota.jpg' }, `Add files via upload\n\n${words}`);
+  const { stopped } = await arrive();
+  assert.match(stopped[0].reasons.join(), /non capisco la data[\s\S]*togli la riga/);
+  assert.match(stopped[0].template, /luogo: Via Roma 12, casa di Mario\n/); // it is all there, to be decided upon
+  await send({ 'x.txt': 'titolo: Prova\ndescrizione: Un giardino\nluogo:\n# temi: Mario\n' }, 'Create x.txt');
+  const { ids, why } = await arrive();
+  assert.deepEqual([ids, why], [['prova'], {}]);
+  assert.doesNotMatch(await readFile(path.join(photos, 'prova.yml'), 'utf8'), /Mario|Roma/);
+});
+
+test('another photograph under the name of one that waits does not get its words', async () => {
+  await send(
+    { 'image.jpg': 'alba-in-quota.jpg' },
+    'Add files via upload\n\ntitolo: Festa\nluogo: casa di Mario\ndidascalia: Il compleanno di Mario',
+  );
+  assert.equal((await arrive()).stopped.length, 1);
+  await send({ 'image.jpg': 'lago-verticale.jpg' }, 'Add files via upload\n\ntitolo: Lago\ndescrizione: Un lago');
+  assert.deepEqual((await arrive()).ready[0].shown, { title: { it: 'Lago' }, alt: { it: 'Un lago' } });
+});
+
+test('lines that say of no photograph are not lost in silence', async () => {
+  await send({ 'a.jpg': 'alba-in-quota.jpg', 'b.jpg': 'lago-verticale.jpg' });
+  assert.equal((await arrive()).unheard, undefined);
+  // The same file sent again, when two wait: nothing says which one it was.
+  await send({ 'a.jpg': 'alba-in-quota.jpg' }, `Add files via upload\n\n${FOUR}`);
+  assert.deepEqual((await arrive()).unheard, { sha: await git(inbox, 'rev-parse', 'HEAD') });
+  // Written in the box of the page that already holds the words.
+  await send({ 'a.txt': 'titolo: Uno\ndescrizione: x' }, 'Create a.txt\n\nluogo: Gleno');
+  const { unheard, ids } = await arrive();
+  assert.ok(unheard);
+  assert.deepEqual(ids, ['uno']);
+  await send({ 'b.txt': 'titolo: Due\ndescrizione: x' }, 'Create b.txt');
+  assert.equal((await arrive()).unheard, undefined);
+});
+
+test('a text that was not saved in UTF-8 is shown before it is used', async () => {
+  await send({ 'x.jpg': 'alba-in-quota.jpg' });
+  await send({ 'x.txt': Buffer.from('titolo: La citt\xe0\ndescrizione: Una citt\xe0 di notte', 'latin1') }, 'Create x.txt');
+  const { why, stopped } = await arrive();
+  assert.match(why['x.jpg'], /non è salvato in UTF-8/);
+  assert.equal(stopped[0].template, 'titolo: La città\ndescrizione: Una città di notte\nluogo:\ntemi:\n');
 });
 
 test('the words of another photograph with the same file name are left alone', async () => {
@@ -289,9 +346,14 @@ test('the words of another photograph with the same file name are left alone', a
   const { ready, orphans } = await arrive();
   assert.deepEqual([ready[0].title, ready[0].note, ready[0].shown.location], ['Bosco nuovo', undefined, undefined]);
   assert.deepEqual(orphans, ['DSCF0001.txt']);
-  // ...but it is the text of the photograph if that came without any: first one, then the other.
+  // ...and if that came without any, or without names, it is asked: first the text and then the photograph may be right.
   await send({ 'prima.txt': 'titolo: Prima il testo\ndescrizione: E poi la foto' }, 'Create prima.txt');
-  await send({ 'prima.jpg': 'nebbia-a-valle.jpg' });
+  await send({ 'prima.jpg': 'nebbia-a-valle.jpg' }, 'Add files via upload\n\nuna riga senza voce');
+  const asked = await arrive();
+  assert.match(asked.why['prima.jpg'], /«prima\.txt» era già qui prima della foto: conferma/);
+  const [{ template, confirm }] = asked.stopped;
+  assert.deepEqual([template, confirm], ['titolo: Prima il testo\ndescrizione: E poi la foto\nluogo:\ntemi:\n', true]);
+  await send({ 'prima.txt': `${template}\n` }, 'Update prima.txt');
   assert.ok((await arrive()).ids.includes('prima-il-testo'));
 });
 
@@ -323,6 +385,15 @@ test('odd names are only names, and what cannot be read does not stop the others
   assert.deepEqual(ready.map(({ title }) => title).sort(), ['Due', 'Quattro', 'Tre', 'Uno']);
 });
 
+test('only the files of the repository itself are not photographs that wait', async () => {
+  const words = (title) => `Add files via upload\n\ntitolo: ${title}\ndescrizione: x`;
+  await send({ 'License-plate.jpg': 'alba-in-quota.jpg' }, words('Targa'));
+  await send({ 'Pubblicate/x.jpg': 'lago-verticale.jpg' }, words('Cartella'));
+  await send({ LICENSE: 'x', 'pubblicate/y.jpg': 'nebbia-a-valle.jpg' }, words('Archiviata'));
+  const { ids, stopped } = await arrive();
+  assert.deepEqual([ids.sort(), stopped], [['cartella', 'targa'], []]);
+});
+
 test('optional lines: date, film, in front; what must not be seen stays here', async () => {
   const more = 'data: 1/2/2025 06:30\npellicola: Classic Chrome\nin evidenza: sì\ntitolo inglese: Black Lake at dawn';
   await send({ 'x.jpg': 'alba-in-quota.jpg' }, `Add files via upload\n\n${FOUR}\n${more}`);
@@ -343,8 +414,11 @@ test('nothing waits: nothing happens; a gallery with a problem of its own is lef
   assert.deepEqual([quiet.ready, quiet.stopped, quiet.files, quiet.moves], [[], [], '', []]);
   assert.match(quiet.stdout, /Nessuna foto in attesa/);
 
-  await writeFile(path.join(photos, 'orfano.yml'), 'title: x\nalt: y\n');
+  // A text corrected by hand in the gallery, with a colon and no quotes: it is said in words that can be acted upon.
+  await writeFile(path.join(photos, 'bosco-quadrato.yml'), 'title:\n  it: Bosco: il quadrato\nalt: y\n');
   await send({ 'x.jpg': 'alba-in-quota.jpg' }, `Add files via upload\n\n${FOUR}`);
-  await assert.rejects(arrive(), /La galleria ha già un problema/);
+  const { problem, files, sent } = await arrive();
+  assert.match(problem.join(), /^bosco-quadrato\.yml: un testo che contiene i due punti va messo tra virgolette, alla riga 2/);
+  assert.deepEqual([files, sent], ['', []]);
   assert.equal((await readdir(photos)).includes('lago-nero-all-alba.jpg'), false);
 });

@@ -93,7 +93,8 @@ controllo rifiuta il file, ma l'originale è già nella cronologia, con la posiz
 
 - **Testi o dati di scatto**: il link **Correggi i testi** è nell'avviso di ogni foto. In alternativa apri
   `photos/<nome>.yml` sul sito di GitHub, premi la matita, correggi e fai commit (oppure modifica il file sul computer,
-  commit e push). Il nome è quello che si legge nell'indirizzo della foto, dopo `#foto=`.
+  commit e push). Il nome è quello che si legge nell'indirizzo della foto, dopo `#foto=`. Un testo che contiene i due
+  punti va tra virgolette: `it: "Alba: il primo sole"`.
 - **Sostituire l'immagine** mantenendo i testi: dal repository di arrivo con la riga `sostituisce:` e il titolo della
   foto, oppure con `npm run ingest -- nuovo-file.jpg --slug nome-esistente --force`.
 

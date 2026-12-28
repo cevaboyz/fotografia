@@ -21,12 +21,14 @@ resta in questo repository, che è privato.
 
 Di solito in una decina di minuti la foto è online, e GitHub ti manda un avviso con il link e i testi pubblicati.
 
+Ogni riga comincia con la sua voce e i due punti; solo la descrizione può continuare nelle righe sotto. Quello che scrivi
+diventa pubblico: se vuoi lasciarti un appunto comincia la riga con **#**, e resta qui.
+
 - **titolo** e **descrizione** sono obbligatori. La descrizione è una frase che dice cosa si vede, per chi non può
   vedere la foto.
 - **luogo**: tienilo generico (una valle, una città), perché la galleria è pubblica.
 - **temi**: separati da virgole. Quelli che ci sono già li vedi nei provini della galleria; un tema nuovo si aggiunge da
   solo ai filtri.
-- **#** all'inizio di una riga: è un appunto per te e resta qui. Tutto il resto diventa pubblico.
 
 Il nome del file non conta: l'indirizzo della foto nasce dal titolo.
 
@@ -50,22 +52,26 @@ descrizione: Due cavalli in controluce brucano sulla linea dell'orizzonte
 
 ## Se manca qualcosa
 
-Se manca una riga, o ce n'è una che non si capisce, la foto aspetta: non viene pubblicato nulla a caso. Le altre vanno
+Se manca una voce, o c'è una riga che non si capisce, la foto aspetta: non viene pubblicato nulla a caso. Le altre vanno
 avanti e la galleria resta com'era. Ricevi una segnalazione (le trovi tutte in [Issues](../../issues)) che dice cosa non
-va, con il link **Completa qui**: apre una pagina con le righe già pronte da correggere. Quando la foto è online la
-segnalazione si chiude da sola.
+va, con il link **Completa qui**: apre una pagina con le righe già pronte. Correggile, togli quello che non vuoi
+pubblicare e conferma: vale solo l'ultima cosa che hai scritto, per intero. Quando la foto è online la segnalazione si
+chiude da sola.
+
+Se nella pagina [Actions](../../actions) vedi un'esecuzione «Cancelled», non si è perso nulla: delle sue foto si occupa
+quella dopo.
 
 ## Righe facoltative
 
-| Riga                                     | A cosa serve                                                                                               |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `titolo inglese:` `descrizione inglese:` | Per la pagina inglese. Se mancano mostra l'italiano                                                        |
-| `didascalia:` `didascalia inglese:`      | Un testo più lungo, nel pannello dei dati                                                                  |
-| `in evidenza: sì`                        | In testa alla galleria                                                                                     |
-| `pellicola: Classic Chrome`              | La simulazione pellicola, che il file non dice                                                             |
-| `data: 12/10/2026 07:41`                 | Solo se il file non ha la data di scatto, o ne ha una sbagliata                                            |
-| `sostituisce: Lago Nero all'alba`        | Prende il posto di una foto già online, quella con questo titolo. I testi che non riscrivi restano         |
-| `nascosta: sì`                           | Per ora resta qui e non la vede nessuno. Quando vuoi pubblicarla, dalla segnalazione scrivi `nascosta: no` |
+| Riga                                     | A cosa serve                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `titolo inglese:` `descrizione inglese:` | Per la pagina inglese. Se mancano mostra l'italiano                                                                 |
+| `didascalia:` `didascalia inglese:`      | Un testo più lungo, nel pannello dei dati. Anche questo può continuare nelle righe sotto                            |
+| `in evidenza: sì`                        | In testa alla galleria                                                                                              |
+| `pellicola: Classic Chrome`              | La simulazione pellicola, che il file non dice                                                                      |
+| `data: 12/10/2026 07:41`                 | Solo se il file non ha la data di scatto, o ne ha una sbagliata                                                     |
+| `sostituisce: Lago Nero all'alba`        | Prende il posto di una foto già online, quella con questo titolo. I testi che non riscrivi restano                  |
+| `nascosta: sì`                           | Per ora resta qui e non la vede nessuno. Quando vuoi pubblicarla, togli la riga nella pagina della sua segnalazione |
 
 ## Cambiare i testi di una foto già online, o toglierla
 
@@ -74,8 +80,8 @@ Si fa nella galleria: nell'avviso di ogni foto c'è il link **Correggi i testi**
 
 ## Dove finiscono gli originali
 
-In [`pubblicate/`](pubblicate), con il nome che la foto ha nella galleria. Nella galleria pubblica va solo una versione
-ridotta a 3000 px, senza GPS, numeri di serie e altri metadati.
+Nella cartella `pubblicate`, che nasce con la prima foto, con il nome che la foto ha nella galleria. Nella galleria
+pubblica va solo una versione ridotta a 3000 px, senza GPS, numeri di serie e altri metadati.
 
 ## Una volta sola
 

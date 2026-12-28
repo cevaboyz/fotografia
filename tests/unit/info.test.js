@@ -1,7 +1,7 @@
 // What a person writes next to a photograph, in all the ways a person writes it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { partFor, readDate, readFields, readInfo, template, titleFrom } from '../../scripts/lib/info.js';
+import { partFor, readDate, readFields, readInfo, speaks, titleFrom } from '../../scripts/lib/info.js';
 
 const KNOWN = ['alberi', 'animali', 'bianco-e-nero', 'cina', 'lago', 'montagna', 'nebbia', 'persone'];
 const FOUR = `titolo: Lago Nero all'alba
@@ -9,14 +9,15 @@ descrizione: Lago alpino con il riflesso delle cime illuminate dal primo sole
 luogo: Alta Val Brembana
 temi: montagna, lago
 `;
-const read = (text) => readInfo(text, { knownTags: KNOWN });
+const read = (text, more) => readInfo(text, { knownTags: KNOWN, ...more });
 /** Why a photograph with these words waits; empty when it goes on. */
 const why = (text) => read(text).problems.join('\n');
+/** The page to confirm. */
+const page = (text, more) => read(text, more).lines;
 
 test('four lines are enough', () => {
-  const { info, problems, notes } = read(FOUR);
-  assert.deepEqual(problems, []);
-  assert.deepEqual(notes, []);
+  const { info, problems, notes, lines } = read(FOUR);
+  assert.deepEqual([problems, notes], [[], []]);
   assert.deepEqual(info, {
     title: { it: "Lago Nero all'alba", en: '' },
     alt: { it: 'Lago alpino con il riflesso delle cime illuminate dal primo sole', en: '' },
@@ -25,6 +26,7 @@ test('four lines are enough', () => {
     tags: ['montagna', 'lago'],
     featured: false,
   });
+  assert.equal(lines, FOUR); // the page to confirm says the same, and can be read back
 });
 
 test('capitals, bullets, quotes, synonyms, Windows lines and colons do not matter', () => {
@@ -48,6 +50,15 @@ test('capitals, bullets, quotes, synonyms, Windows lines and colons do not matte
   assert.deepEqual(info.tags, ['montagna', 'bianco-e-nero']);
   assert.equal(info.featured, true);
   assert.equal(info.taken_at, '2026-10-12T00:00:00');
+  // Sentences with our words in them, and with a colon, are sentences.
+  for (const words of [
+    'Il posto: una valle. La data: ieri',
+    'Una baita di pietra\nnascosta tra gli alberi del bosco',
+    'Tre cime\ne in fondo alla valle un paese: luci',
+  ]) {
+    const { info: one, problems: none } = read(`titolo: Uno\ndescrizione: ${words}`);
+    assert.deepEqual([none, one.alt.it], [[], words.replace('\n', ' ')]);
+  }
 });
 
 test('quotes around a text go away, quotes inside it stay', () => {
@@ -57,66 +68,110 @@ test('quotes around a text go away, quotes inside it stay', () => {
   assert.equal(readFields("titolo: 'Alba' e 'tramonto'").raw.title, "'Alba' e 'tramonto'");
 });
 
-test('a text can begin on the line below its name; descriptions and captions go on over several lines', () => {
-  const { raw, strays } = readFields('titolo: Uno\ndescrizione:\n\nUn prato\ncon due cavalli\n\nluogo:\nGleno');
-  assert.deepEqual(raw, { title: 'Uno', alt: 'Un prato con due cavalli', location: 'Gleno' });
+test('descriptions and captions can begin in the line below, and go on over several lines', () => {
+  const { raw, strays } = readFields('titolo: Uno\ndescrizione:\n\nUn prato\ncon due cavalli\n\ndidascalia: Due ore\ndi salita');
+  assert.deepEqual(raw, { title: 'Uno', alt: 'Un prato con due cavalli', caption: 'Due ore di salita' });
   assert.deepEqual(strays, []);
-  // Themes one below the other, with bullets or with hashtags.
-  for (const list of ['- montagna\n- lago', 'montagna\nlago', '#montagna #lago', 'montagna,\nlago']) {
-    assert.deepEqual(read(`${FOUR.replace(/temi:.*\n/, '')}temi:\n${list}`).info.tags, ['montagna', 'lago'], list);
-  }
 });
 
-test('what is written for oneself is never published, and never glued to a text', () => {
+test('what is written for oneself is never published, wherever it stands and however it looks', () => {
   const secret = 'casa di Mario, 45.91 9.87';
-  for (const line of [`nota privata: ${secret}`, secret, `\n${secret}`, `NB = ${secret}`]) {
-    for (const end of ['titolo: Uno\nluogo: Gleno', 'titolo: Uno\ndescrizione: Prima\nluogo: Gleno', `${FOUR.trim()}`]) {
-      const { info, problems } = read(`descrizione: Una prova\n${end}\n${line}`.replace(/^descrizione.*\n(?=[\s\S]*descrizione)/, ''));
-      assert.doesNotMatch(JSON.stringify(info), /Mario/, `${end} / ${line}`);
-      assert.ok(problems.length > 0, 'and the person is asked');
+  const lines = FOUR.trim().split('\n');
+  const notes = [
+    `nota privata: ${secret}`,
+    `NB = ${secret}`,
+    `\n${secret}`,
+    `costo: ${secret}`,
+    `post: ${secret}`,
+    `Scattata da ${secret}`,
+  ];
+  // The way some programs break a line inside a paragraph.
+  notes.push(`\u2028nota privata: ${secret}`);
+  let tried = 0;
+  for (const note of notes) {
+    for (let at = 0; at <= lines.length; at += 1) {
+      for (const empty of [false, true]) {
+        // Under a description a line without a name is its continuation: that is the rule, and the instructions say so.
+        if (at === 2 && !/^\n|[:=]/.test(note)) continue;
+        const text = [...lines.slice(0, at), note, ...lines.slice(at)].join('\n').replace(empty ? /(luogo|temi): .*/g : /$^/, '$1:');
+        const { info, problems } = read(text);
+        assert.doesNotMatch(JSON.stringify(info), /Mario/i, text);
+        assert.ok(problems.length > 0, `the person is asked: ${text}`);
+        tried += 1;
+      }
     }
   }
+  assert.ok(tried > 60);
   // With a # in front it is a note: the photograph goes on, without it.
-  const noted = read(`${FOUR}# nota: ${secret}\n#anche questa`);
+  const noted = read(`# prima\n${FOUR}# nota: ${secret}\n#anche questa`);
   assert.deepEqual(noted.problems, []);
   assert.doesNotMatch(JSON.stringify(noted), /Mario/);
-  // What comes before the first name is not beside anything: it is not published, and that is said.
-  const before = read(`Ecco la foto nuova!\n\n${FOUR}`);
-  assert.deepEqual(before.problems, []);
-  assert.match(before.notes.join('\n'), /non ho pubblicato la riga «Ecco la foto nuova!»/);
 });
 
 test('a line without a clear place stops the photograph, and says which one it is', () => {
   assert.match(why(`${FOUR}obiettivo: 23 mm`), /non conosco la voce «obiettivo»: «obiettivo: 23 mm»/);
   assert.match(why(FOUR.replace('luogo:', 'luogo')), /mancano i due punti dopo «luogo»/);
   assert.match(why(FOUR.replace("Lago Nero all'alba", 'Lago Nero\nal tramonto')), /a quale voce appartiene la riga «al tramonto»/);
+  assert.match(why(`Ecco la foto!\n${FOUR}`), /a quale voce appartiene la riga «Ecco la foto!»/);
   assert.match(why(`${FOUR}didascalia: Primo paragrafo.\n\nSecondo paragrafo.`), /la riga «Secondo paragrafo\.»/);
   assert.match(why(FOUR.replaceAll('\n', ' ')), /ci sono più voci sulla stessa riga/);
+  assert.match(why(`Da casa di Mario ${FOUR.replaceAll('\n', ' ')}`), /ci sono più voci sulla stessa riga/);
   assert.match(why(`${FOUR}titolo: Un altro`), /la voce «titolo» c'è due volte: «Lago Nero all'alba» e «Un altro»/);
-  // A sentence with a colon in it is not a name.
-  assert.equal(why('titolo: Uno\ndescrizione: Tre cime\ne in fondo alla valle un paese: le luci sono accese'), '');
+  assert.match(why(FOUR.replace('temi: montagna, lago', 'temi:\n- montagna\n- lago')), /il testo di «temi» va sulla stessa riga del nome$/);
   // Many lines like that are counted, not listed.
-  assert.match(why(`${FOUR}a\nb\nc\nd\ne\nf`), /e altre 2 righe che non capisco/);
+  assert.match(why(`${FOUR}a\nb\nc\nd\ne\nf`), /e altre 3 righe che non capisco/);
 });
 
-test('the lines to fill in have the guess ready, and the lines without a place as notes', () => {
-  const page = (text, more) => {
-    const { raw, strays, guesses } = read(text);
-    return template(raw, { guesses: { ...more, ...guesses }, strays });
-  };
+test('the page to confirm has the guess ready, and the lines without a place as notes', () => {
   assert.equal(page(FOUR.replace('luogo:', 'luogo')), FOUR);
   assert.equal(page(FOUR.replaceAll('\n', ' ')), FOUR);
+  assert.equal(page(FOUR.replaceAll('\n', ' ').replace('descrizione', '**descrizione**')), FOUR);
+  assert.equal(page(`Da casa di Mario ${FOUR.replaceAll('\n', ' ')}`), `${FOUR}# Da casa di Mario\n`);
+  assert.equal(page(FOUR.replace('luogo: ', 'luogo:\n')), FOUR);
+  for (const list of ['- montagna\n- lago', 'montagna\nlago', '#montagna #lago']) {
+    assert.deepEqual(read(page(FOUR.replace('temi: montagna, lago', `temi:\n${list}`))).info.tags, ['montagna', 'lago'], list);
+  }
   assert.equal(page(`${FOUR}nota: di Mario`), `${FOUR}# nota: di Mario\n`);
   assert.equal(page(`${FOUR}titolo: Un altro`), `${FOUR}# titolo: Un altro\n`);
-  // The two boxes of the page, filled as they come.
+  assert.equal(page(FOUR.replace('luogo:', 'luoho:')), FOUR);
   assert.equal(
-    page('Un lago tra le cime', { title: titleFrom('Lago Nero') }),
-    'titolo: Lago Nero\ndescrizione: Un lago tra le cime\nluogo:\ntemi:\n',
+    page('titolo: Uno\ndidascalia: Due ore di salita'),
+    'titolo: Uno\ndescrizione:\nluogo:\ntemi:\ndidascalia: Due ore di salita\n',
   );
-  // Each of them is accepted as it is: confirming is enough.
-  for (const text of [FOUR.replace('luogo:', 'luogo'), FOUR.replaceAll('\n', ' '), `${FOUR}nota: di Mario`, `${FOUR}titolo: Un altro`]) {
-    assert.equal(why([text, page(text)]), '', text);
+  // Whatever was wrong, confirming the page is enough.
+  for (const text of [
+    FOUR.replace('luogo:', 'luogo'),
+    FOUR.replaceAll('\n', ' '),
+    `${FOUR}nota: di Mario`,
+    `${FOUR}titolo: Un altro`,
+    `Ecco la foto!\n${FOUR}`,
+    `${FOUR}didascalia: Uno.\n\nDue.`,
+  ]) {
+    assert.notEqual(why(text), '', text);
+    assert.equal(why(page(text)), '', text);
   }
+});
+
+test('only the last words count, whole: what was taken away is gone', () => {
+  const hints = { title: 'Uno', alt: 'Una festa', location: 'casa di Mario', caption: 'Il compleanno di Mario', taken_at: 'ottobre 2026' };
+  const before = Object.keys(hints);
+  // The page came back without the place, the caption and the date.
+  for (const text of [
+    'titolo: Uno\ndescrizione: Una festa\nluogo:\ntemi:',
+    'titolo: Uno\ndescrizione: Una festa\n# luogo: casa di Mario',
+  ]) {
+    const { info, problems, lines } = read(text, { hints, before });
+    assert.deepEqual(problems, []);
+    assert.doesNotMatch(JSON.stringify(info) + lines, /Mario|ottobre/);
+  }
+  // Words that are not a whole page lack something: what was written before is ready, and nothing goes on without a yes.
+  const short = read('descrizione: Una festa in giardino', { hints, before });
+  assert.match(short.problems.join(), /^manca il titolo \(nella pagina ho messo «Uno»: conferma o correggi\)$/);
+  assert.match(short.lines, /^titolo: Uno\ndescrizione: Una festa in giardino\nluogo: casa di Mario\n/);
+  // Also for one that takes the place of another, which could do without.
+  assert.match(read('sostituisce: Alba', { hints, before }).problems.join(), /prima avevi scritto anche «titolo», «descrizione», «luogo»/);
+  assert.deepEqual(read('sostituisce: Alba').problems, []);
+  assert.deepEqual(read('sostituisce: Alba\ntitolo:\ndescrizione:', { hints, before }).problems, []);
 });
 
 test('the title of the commit is only a guess for the title of the photograph', () => {
@@ -124,6 +179,10 @@ test('the title of the commit is only a guess for the title of the photograph', 
   for (const subject of ['Add files via upload', 'Create lago.txt', 'Update lago.txt', '', 'titolo: Uno', 'DSCF1234.jpg']) {
     assert.equal(titleFrom(subject), '', subject);
   }
+  // The two boxes of the page, filled as they come: the page has both, and waits for a yes.
+  const { problems, lines } = read('Un lago tra le cime', { hints: { title: 'Lago Nero' } });
+  assert.equal(problems.length, 2);
+  assert.equal(lines, 'titolo: Lago Nero\ndescrizione: Un lago tra le cime\nluogo:\ntemi:\n');
 });
 
 test('a slip of the finger is put right and reported, not refused', () => {
@@ -142,28 +201,49 @@ test('themes joined by "e" are two, unless they are one', () => {
   const themes = (list, known = KNOWN) => readInfo(FOUR.replace('montagna, lago', list), { knownTags: known }).info.tags;
   assert.deepEqual(themes('montagna e nebbia'), ['montagna', 'nebbia']);
   assert.deepEqual(themes('Bianco e nero'), ['bianco-e-nero']);
+  assert.deepEqual(themes('#montagna #lago'), ['montagna', 'lago']);
   // With no themes to compare with (an empty gallery) every word is taken as it is.
   assert.deepEqual(themes('mare, #sole', []), ['mare', 'sole']);
 });
 
 test('what is missing or cannot be is asked for, in plain words', () => {
-  assert.match(why(''), /manca il titolo[\s\S]*manca la descrizione/);
+  assert.match(why(''), /manca il titolo[\s\S]*manca la descrizione \(una frase/);
   assert.match(why(`titolo: ${'x'.repeat(81)}\ndescrizione: a`), /il titolo è di 81 caratteri, il massimo è 80/);
   assert.match(why(`titolo: a\ndescrizione: ${'x'.repeat(301)}`), /la descrizione è di 301 caratteri, il massimo è 300/);
   assert.match(why(`${FOUR}in evidenza: forse`), /«in evidenza» può essere sì o no, non «forse»/);
-  assert.match(why(`${FOUR}data: ieri`), /non capisco la data «ieri»/);
-  // What must not be seen does not go to a public repository at all.
-  assert.match(why(`${FOUR}nascosta: sì`), /resta qui e non la vede nessuno/);
-  assert.equal(why([`${FOUR}nascosta: sì`, 'nascosta: no']), '');
+  assert.match(why(`${FOUR}data: ieri`), /non capisco la data «ieri»[\s\S]*o togli la riga/);
 });
 
-test('writing again corrects what was written before, and settles its doubts', () => {
-  const { info, problems } = read([`${FOUR}nota: di Mario`, 'titolo: Lago Nero\nluogo:']);
-  assert.deepEqual(problems, []);
-  assert.equal(info.title.it, 'Lago Nero');
-  assert.equal(info.location, 'Alta Val Brembana'); // an empty line does not erase what was there
-  // Two titles are still two if the new words are about something else.
-  assert.match(why([`${FOUR}titolo: Un altro`, 'luogo: Gleno']), /manca il titolo/);
+test('a photograph that perhaps must not be seen does not go to a public repository, in whatever way it is said', () => {
+  assert.match(why(`${FOUR}nascosta: sì`), /resta qui e non la vede nessuno/);
+  for (const words of [
+    'nascosta:',
+    'nascosta sì',
+    'nascosta',
+    'NASCOSTA',
+    'nascosta per ora',
+    'privata',
+    'NON PUBBLICARE ANCORA',
+    'da non pubblicare',
+  ]) {
+    for (const text of [`${FOUR}${words}`, `${words}\n${FOUR}`, FOUR.replace('\nluogo', `\n${words}\nluogo`)])
+      assert.notEqual(why(text), '', text);
+  }
+  for (const line of ['luogo: Alta Val Brembana', 'temi: montagna, lago', 'titolo: Lago', 'descrizione: Un lago']) {
+    assert.match(
+      why(`${FOUR.replace(new RegExp(`${line.split(':')[0]}: .*`), line)}`.replace(line, `${line} nascosta: sì`)),
+      /più voci sulla stessa riga/,
+    );
+  }
+  assert.match(why('title: Lake description: An alpine lake location: Val Brembana tags: mountain hidden: yes'), /più voci/);
+  assert.equal(why(`${FOUR}nascosta: no`), '');
+  // A yes to the page is not an answer to that question: it is there to be answered.
+  for (const words of ['nascosta:', 'nascosta', 'NON PUBBLICARE ANCORA']) {
+    const again = page(`${FOUR}${words}`);
+    assert.match(again, /\nnascosta:\n/, words);
+    assert.match(why(again), /dopo «nascosta:» scrivi sì o no/, words);
+    assert.equal(why(again.replace('nascosta:', 'nascosta: no')), '', words);
+  }
 });
 
 test('dates in the Italian and in the international way, real ones only', () => {
@@ -174,10 +254,16 @@ test('dates in the Italian and in the international way, real ones only', () => 
   for (const wrong of ['31/02/2026', '2026-13-01', '12/10/26', '12/10/2026 25:00', 'ottobre']) assert.equal(readDate(wrong), null, wrong);
 });
 
-const NAMES = ['DSCF1234.jpg', 'DSCF1240.jpeg'];
+const PHOTOS = ['DSCF1234.jpg', 'DSCF1240.jpeg'];
 const LAKE = 'titolo: Lago Nero\ndescrizione: Un lago';
 const HORSES = 'titolo: Due cavalli\ndescrizione: Due cavalli in controluce';
-const titleIn = (text, name, names = NAMES) => read([partFor(text, name, names).texts]).info.title.it;
+/** What a photograph gets from a text for several: its title, or why it waits. */
+function got(text, photo, photos = PHOTOS) {
+  const { texts, doubt } = partFor(text, photo, photos);
+  if (doubt) return { doubt };
+  const { info, problems } = read(texts);
+  return problems.length ? { problems } : { title: info.title.it, info };
+}
 
 test('one text for several photographs: each has the part under its own name', () => {
   for (const name of [
@@ -185,71 +271,125 @@ test('one text for several photographs: each has the part under its own name', (
     'dscf1240',
     '## DSCF1240.JPEG',
     '2) DSCF1240.jpeg',
-    'Foto DSCF1240.jpeg - cavalli',
+    'Foto DSCF1240.jpeg',
     'file: DSCF1240.jpeg',
-    'DSCF1240.jpg:',
+    '**DSCF1240.jpg**:',
+    '"DSCF1240.jpeg"',
   ]) {
     const text = `DSCF1234.jpg\n${LAKE}\n\n${name}\n${HORSES}`;
-    assert.equal(titleIn(text, 'DSCF1234.jpg'), 'Lago Nero', name);
-    assert.equal(titleIn(text, 'DSCF1240.jpeg'), 'Due cavalli', name);
+    assert.equal(got(text, 'DSCF1234.jpg').title, 'Lago Nero', name);
+    assert.equal(got(text, 'DSCF1240.jpeg').title, 'Due cavalli', name);
   }
   // Names with spaces and accents, as a Mac writes them (the accent apart from its letter) and as a person does.
-  assert.equal(
-    titleIn(`Città (1).jpg\n${LAKE}\n\nb\n${HORSES}`, 'Città (1).jpg'.normalize('NFD'), ['Città (1).jpg'.normalize('NFD'), 'b.jpg']),
-    'Lago Nero',
-  );
+  const city = 'Città (1).jpg'.normalize('NFD');
+  assert.equal(got(`Città (1).jpg\n${LAKE}\n\nb.jpg\n${HORSES}`, city, [city, 'b.jpg']).title, 'Lago Nero');
   // Only one of them is described: the other has no words, and no doubt.
-  assert.deepEqual(partFor(`DSCF1234.jpg\n${LAKE}`, 'DSCF1240.jpeg', NAMES), { texts: [], notes: [] });
-  // A photograph alone needs no name, and may have it.
-  assert.equal(titleIn(LAKE, 'x.jpg', ['x.jpg']), 'Lago Nero');
-  assert.equal(titleIn(`X.jpg\n${LAKE}`, 'x.jpg', ['x.jpg']), 'Lago Nero');
+  assert.deepEqual(partFor(`DSCF1234.jpg\n${LAKE}`, 'DSCF1240.jpeg', PHOTOS), { texts: [], notes: [] });
+  // A word about the whole upload is not about any of them: it is not published, and that is said once.
+  const trip = `Viaggio in Cina\n\nDSCF1234.jpg\n${LAKE}\n\nDSCF1240.jpeg\n${HORSES}`;
+  assert.match(partFor(trip, 'DSCF1234.jpg', PHOTOS).notes.join(), /non ho usato quello che c'è sopra il primo nome: «Viaggio in Cina»/);
+  assert.equal(got(trip, 'DSCF1240.jpeg').title, 'Due cavalli');
+  // A photograph alone needs no name, and may have it, also under its words.
+  for (const text of [LAKE, `X.jpg\n${LAKE}`, `${LAKE}\nx.jpg`]) assert.equal(got(text, 'x.jpg', ['x.jpg']).title, 'Lago Nero', text);
 });
 
-test('with a name that is not right nobody gets the words of another photograph', () => {
-  for (const wrong of ['DSCF1204.jpg', '1240', 'la seconda', '']) {
-    const text = `DSCF1234.jpg\n${LAKE}\n\n${wrong}\n${HORSES}`;
-    for (const name of NAMES) {
-      const { texts, doubt } = partFor(text, name, NAMES);
-      const { info, problems } = read([texts]);
-      const waits = problems.length > 0 || Boolean(doubt);
-      assert.ok(name === 'DSCF1234.jpg' ? waits || info.title.it === 'Lago Nero' : waits, `${name}, with «${wrong}»`);
-    }
+test('nobody ever gets the words of another photograph', () => {
+  const right = { 'DSCF1234.jpg': 'Lago Nero', 'DSCF1240.jpeg': 'Due cavalli' };
+  const texts = [
+    // The second name is wrong, or is not a name, or is not there.
+    ...['DSCF1204.jpg', '1240', 'la seconda', '', 'XDSCF1240.jpeg'].map((wrong) => `DSCF1234.jpg\n${LAKE}\n\n${wrong}\n${HORSES}`),
+    // The first is missing.
+    `${LAKE}\n\nDSCF1240.jpeg\n${HORSES}`,
+    // The names are under the words, as in a caption.
+    `${LAKE}\nDSCF1234.jpg\n\n${HORSES}\nDSCF1240.jpeg`,
+    `${LAKE}\nDSCF1234.jpg\n${HORSES}\nDSCF1240.jpeg\n`,
+    // The same, and the last name is wrong, or has something beside it.
+    `${LAKE}\nDSCF1234.jpg\n\n${HORSES}\n2`,
+    `${LAKE}\nDSCF1234.jpg\n\n${HORSES}\nDSCF1240.jpeg - ieri`,
+    // No names at all.
+    LAKE,
+    `${LAKE}\n\n${HORSES}`,
+  ];
+  for (const text of texts) {
+    for (const photo of PHOTOS)
+      assert.ok([undefined, right[photo]].includes(got(text, photo).title), `${photo} got ${got(text, photo).title} from:\n${text}`);
   }
+  const under = PHOTOS.map((photo) => partFor(texts[6], photo, PHOTOS));
+  for (const { doubt } of under) assert.match(doubt, /i nomi dei file siano scritti sotto le righe/);
+  assert.match(under[0].guess, /Lago Nero/); // and the page to confirm has the right ones
+  assert.match(under[1].guess, /Due cavalli/);
   // A name that did not arrive is quoted, and its words are ready for the only photograph that has none.
-  const { doubt, guess } = partFor(`DSCF1234.jpg\n${LAKE}\n\nDSCF1204.jpg\n${HORSES}`, 'DSCF1240.jpeg', NAMES);
+  const { doubt, guess } = partFor(texts[0], 'DSCF1240.jpeg', PHOTOS);
   assert.match(doubt, /righe per «DSCF1204\.jpg», ma con questo nome non è arrivata nessuna foto/);
   assert.match(guess, /Due cavalli/);
-  // No name at all: it could be about either.
-  assert.match(partFor(LAKE, 'DSCF1234.jpg', NAMES).doubt, /sono arrivate 2 foto insieme/);
-  assert.equal(partFor(LAKE, 'DSCF1234.jpg', NAMES).guess, '');
+  // The first name forgotten: both wait for a yes, each with the words that are probably its own.
+  const forgotten = PHOTOS.map((photo) => partFor(texts[5], photo, PHOTOS));
+  assert.match(forgotten[0].guess, /Lago Nero/);
+  assert.match(forgotten[1].guess, /Due cavalli/);
+  assert.match(forgotten[1].doubt, /sopra le prime righe manca il nome del loro file/);
+  assert.match(partFor(LAKE, 'DSCF1234.jpg', PHOTOS).doubt, /sono arrivate 2 foto insieme/);
+  assert.equal(partFor(LAKE, 'DSCF1234.jpg', PHOTOS).guess, '');
+  // A name inside another one: 11.jpg is not 1.jpg.
+  assert.match(got(`11.jpg\n${LAKE}\n\n2.jpg\n${HORSES}`, '1.jpg', ['1.jpg', '2.jpg']).doubt, /«11\.jpg»/);
   // Words left over, when every photograph has its own, are said once.
   const extra = `DSCF1234.jpg\n${LAKE}\nDSCF1240.jpeg\n${HORSES}\nDSCF1300.jpg\n${LAKE}`;
-  assert.match(partFor(extra, 'DSCF1234.jpg', NAMES).notes.join(), /DSCF1300\.jpg/);
-  assert.deepEqual(partFor(extra, 'DSCF1240.jpeg', NAMES).notes, []);
+  assert.match(partFor(extra, 'DSCF1234.jpg', PHOTOS).notes.join(), /DSCF1300\.jpg/);
+  assert.deepEqual(partFor(extra, 'DSCF1240.jpeg', PHOTOS).notes, []);
+});
+
+test('the same name in two folders is told apart by the folder, or asked for', () => {
+  const both = ['milano/IMG_1.jpg', 'roma/IMG_1.jpg'];
+  const text = `roma/IMG_1.jpg\n${LAKE}`;
+  assert.equal(got(text, 'roma/IMG_1.jpg', both).title, 'Lago Nero');
+  assert.ok(got(text, 'milano/IMG_1.jpg', both).problems);
+  for (const photo of both)
+    assert.match(got(`IMG_1.jpg\n${LAKE}`, photo, both).doubt, /2 foto che si chiamano «IMG_1\.jpg»: scrivi anche la cartella/);
+});
+
+test('what stands beside the name of a file is not thrown away', () => {
+  const line = (rest) => `DSCF1234.jpg${rest}\n${LAKE}\n\nDSCF1240.jpeg\n${HORSES}`;
+  assert.match(got(line(' nascosta: sì'), 'DSCF1234.jpg').problems.join(), /non la vede nessuno/);
+  assert.match(got(line(' (non pubblicare ancora)'), 'DSCF1234.jpg').problems.join(), /vuoi nasconderla/);
+  assert.match(got(line(' - Alba sul Gleno'), 'DSCF1234.jpg').problems.join(), /la riga «Alba sul Gleno»/);
+  // It was probably the title, if there is no other.
+  const [words] = partFor('DSCF1234.jpg - Alba sul Gleno\ndescrizione: Un alba\n\nDSCF1240.jpeg\n' + HORSES, 'DSCF1234.jpg', PHOTOS).texts;
+  assert.equal(page(words), 'titolo: Alba sul Gleno\ndescrizione: Un alba\nluogo:\ntemi:\n');
+  assert.equal(got(line(' nascosta: sì'), 'DSCF1240.jpeg').title, 'Due cavalli');
+});
+
+test('a word of the text that is also the name of a file is only a word', () => {
+  const words = 'titolo: Uno\ndescrizione: Due persone salgono verso il\nmonte\ndurante una nevicata, la stessa di x.jpg ma al mattino';
+  const { info } = got(words, 'monte.jpg', ['monte.jpg']);
+  assert.match(info.alt.it, /verso il monte durante una nevicata, la stessa di x\.jpg ma al mattino$/);
+  assert.equal(got(`monte.jpg\n${words}\n\nx.jpg\n${LAKE}`, 'monte.jpg', ['monte.jpg', 'x.jpg']).info.alt.it, info.alt.it);
+  // Also when a line begins with it. What could be a name, or a piece of the text, is asked.
+  assert.match(
+    got('titolo: Uno\ndescrizione: La stessa vista di\nx.jpg ma al mattino', 'x.jpg', ['x.jpg']).info.alt.it,
+    /vista di x\.jpg ma al mattino$/,
+  );
+  assert.match(got('titolo: Uno\ndescrizione: Un lago\n\nla stessa vista di y.jpg', 'x.jpg', ['x.jpg']).doubt, /vista di y\.jpg/);
 });
 
 test('place and themes written once, above the first name, are those of every photograph', () => {
   const text = `luogo: Val Brembana\ntemi: montagna\n\nDSCF1234.jpg\n${LAKE}\nluogo: Gleno\n\nDSCF1240.jpeg\n${HORSES}`;
-  const infoOf = (name) => read([partFor(text, name, NAMES).texts]).info;
-  assert.deepEqual([infoOf('DSCF1234.jpg').location, infoOf('DSCF1234.jpg').tags], ['Gleno', ['montagna']]);
-  assert.deepEqual([infoOf('DSCF1240.jpeg').location, infoOf('DSCF1240.jpeg').tags], ['Val Brembana', ['montagna']]);
-  // With a title among them they are the words of one photograph whose name is missing: not of the others.
-  const first = `${LAKE}\nluogo: Gleno\n\nDSCF1240.jpeg\n${HORSES}`;
-  assert.equal(read([partFor(first, 'DSCF1240.jpeg', NAMES).texts]).info.location, '');
-  assert.match(partFor(first, 'DSCF1234.jpg', NAMES).guess, /Lago Nero/);
+  const one = got(text, 'DSCF1234.jpg').info;
+  const two = got(text, 'DSCF1240.jpeg').info;
+  assert.deepEqual([one.location, one.tags], ['Gleno', ['montagna']]);
+  assert.deepEqual([two.location, two.tags], ['Val Brembana', ['montagna']]);
+  // They are also in the page of the one that waits because its name is wrong.
+  assert.match(
+    partFor(text.replace('DSCF1240.jpeg', 'DSCF1204.jpg'), 'DSCF1240.jpeg', PHOTOS).guess,
+    /^luogo: Val Brembana\n[\s\S]*Due cavalli/,
+  );
+  // A line without a place among them stops them all: nobody can tell what it is about.
+  for (const photo of PHOTOS)
+    assert.ok(got(`luogo: Val Brembana\nnota: di Mario\n\nDSCF1234.jpg\n${LAKE}\n\nDSCF1240.jpeg\n${HORSES}`, photo).problems);
 });
 
 test('a text that came with something else counts only under the name of the photograph', () => {
   const named = { named: true };
   assert.deepEqual(partFor(LAKE, 'x.jpg', ['x.jpg'], named), { texts: [], notes: [] });
   assert.equal(partFor(`x.jpg\n${LAKE}`, 'x.jpg', ['x.jpg', 'y.jpg'], named).texts.length, 1);
-});
-
-test('the lines to fill in keep what was already written, and can be read back', () => {
-  assert.equal(template(), 'titolo:\ndescrizione:\nluogo:\ntemi:\n');
-  assert.equal(
-    template(readFields('titolo: Uno\ndidascalia: Due ore di salita').raw),
-    'titolo: Uno\ndescrizione:\nluogo:\ntemi:\ndidascalia: Due ore di salita\n',
-  );
-  assert.deepEqual(readFields(template(readFields(FOUR).raw)).raw, readFields(FOUR).raw);
+  assert.equal(speaks(LAKE), true);
+  assert.equal(speaks('Create x.txt\n# titolo: una nota'), false);
 });

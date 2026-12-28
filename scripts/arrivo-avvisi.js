@@ -29,20 +29,22 @@ function block(text) {
 export const mark = (what) => `<!-- foto: ${encodeURIComponent(what)} -->`;
 
 /** The issue for a photograph that waits. */
-export function waitingIssue({ name, photo, note, reasons, template, broken }, { repository, who }) {
+export function waitingIssue({ name, photo, note, reasons, template, broken, confirm }, { repository, who }) {
   const page = `https://github.com/${repository}`;
   const folder = path.posix.dirname(photo);
   const upload = `${page}/upload/main${folder === '.' ? '' : `/${inPath(folder)}`}`;
+  const remove = `${page}/delete/main/${inPath(photo)}`;
   let what;
   if (broken) {
     what = `Esportala di nuovo in JPEG e [caricala](${upload}) con lo stesso nome. Le righe che hai già scritto restano: non serve ripeterle.`;
   } else if (!template) {
-    what = `Se è una foto, esportala in JPEG e [caricala](${upload}) con le sue righe. Poi [cancella questo file](${page}/delete/main/${inPath(photo)}).`;
+    what = `Se è una foto, esportala in JPEG e [caricala](${upload}) con le sue righe. Poi [cancella questo file](${remove}).`;
   } else {
     const text = inPath(photo.replace(/\.[^./]+$/, '.txt'));
     const ready = `${page}/new/main?filename=${text}&value=${inUrl(template)}`;
     const short = ready.length < 6000; // a longer address is refused
-    if (note) what = `**[Correggi qui](${page}/edit/main/${inPath(note)})**: le righe devono diventare così. Poi premi «Commit changes».`;
+    if (note)
+      what = `**[Correggi qui](${page}/edit/main/${inPath(note)})**: le righe devono diventare così. Poi premi «Commit changes»${confirm ? ' (se sono già giuste aggiungi una riga vuota in fondo, altrimenti il tasto resta spento)' : ''}.`;
     else if (short)
       what = `**[Completa qui](${ready})**: si apre una pagina con le righe già pronte. Correggile o completale, poi premi «Commit changes».`;
     else
@@ -54,9 +56,13 @@ export function waitingIssue({ name, photo, note, reasons, template, broken }, {
     }
   }
   const first = reasons[0].replace(/\s*\(.*$/, '');
+  const end =
+    template || broken
+      ? `Quando sarà online chiudo io questa segnalazione. Le altre foto non ne risentono. Se hai cambiato idea, [cancella la foto](${remove}).`
+      : "Quando il file non c'è più chiudo io questa segnalazione.";
   return {
     title: `${name}: ${first.length > 90 ? `${first.slice(0, 89)}…` : first}`,
-    body: `@${who} **${plain(name)}** è arrivata, ma non può ancora andare nella galleria:\n\n${list(reasons)}\n\n${what}\n\nQuando sarà online chiudo io questa segnalazione. Le altre foto non ne risentono.\n\n${mark(photo)}`,
+    body: `@${who} **${plain(name)}** è arrivata, ma non può ancora andare nella galleria:\n\n${list(reasons)}\n\n${what}\n\n${end}\n\n${mark(photo)}`,
   };
 }
 
@@ -80,7 +86,7 @@ const TROUBLE = {
   'chiave-rifiutata': {
     title: 'La chiave della galleria non funziona',
     text: ({ repository, gallery }) =>
-      `La galleria non riconosce la chiave: forse è stata tolta dalle [Deploy keys](https://github.com/${gallery}/settings/keys), o incollata solo in parte. La cosa più rapida: ${AGAIN(repository)}.`,
+      `La galleria non riconosce la chiave: forse è stata tolta dalle [Deploy keys](https://github.com/${gallery}/settings/keys), aggiunta a quelle di un altro repository, o incollata solo in parte. La cosa più rapida: ${AGAIN(repository)}.`,
   },
   'chiave-sola-lettura': {
     title: 'La chiave della galleria non funziona',
@@ -98,9 +104,21 @@ const TROUBLE = {
       `Finché non sono aggiornate nel file [scripts/github-known-hosts](https://github.com/${gallery}/blob/main/scripts/github-known-hosts) non mando nulla. Lì c'è scritto da dove copiarle.`,
   },
   preparazione: {
-    title: 'Le foto aspettano: c’è un problema che non dipende da loro',
-    text: ({ runUrl }) =>
-      `Non sono riuscito a prepararle: di solito è la galleria ad avere un errore da correggere prima. I dettagli sono [qui](${runUrl}).`,
+    title: 'Le foto aspettano: non sono riuscito a prepararle',
+    text: ({ runUrl }) => `Non dipende da come le hai caricate. I dettagli sono [qui](${runUrl}).`,
+  },
+  galleria: {
+    title: 'Le foto aspettano: la galleria ha un errore da correggere',
+    text: ({ gallery, problem }) => {
+      const files = [...new Set(problem.map((line) => /^([a-z0-9-]+\.yml): /.exec(line)?.[1]).filter(Boolean))];
+      const links = files.map((file) => `[Correggi ${file}](https://github.com/${gallery}/edit/main/photos/${file})`).join(', ');
+      return `Non dipende dalle foto appena arrivate: finché c'è questo errore non posso aggiungere nulla.\n\n${list(problem.slice(0, 10))}${links && `\n\n${links}`}`;
+    },
+  },
+  vecchia: {
+    title: 'Hai riavviato solo metà del lavoro',
+    text: () =>
+      'Le foto erano state preparate la volta prima, e intanto la galleria può essere cambiata: per sicurezza non ho mandato nulla.',
   },
   pubblico: {
     title: 'Questo repository è pubblico: gli originali si vedono',
@@ -110,12 +128,15 @@ const TROUBLE = {
   altro: { title: 'La galleria non ha accettato la consegna', text: ({ runUrl }) => `I dettagli sono [qui](${runUrl}).` },
 };
 
+/** What an issue of that kind is about: the photographs could not be prepared, or they could not be delivered. */
+const stage = (reason) => (['preparazione', 'galleria', 'vecchia', 'pubblico'].includes(reason) ? 'preparazione' : 'spedizione');
+
 /** The issue for something that is not about one photograph. */
 export function troubleIssue(reason, context) {
   const { title, text } = TROUBLE[reason] ?? TROUBLE.altro;
   return {
     title,
-    body: `@${context.who} ${text(context)}\n\nLe foto restano in attesa, non si è perso nulla. Quando è a posto [avvia di nuovo](https://github.com/${context.repository}/actions/workflows/pubblica.yml) con «Run workflow».\n\n${mark('spedizione')}`,
+    body: `@${context.who} ${text(context)}\n\nLe foto restano in attesa, non si è perso nulla. Quando è a posto [avvia di nuovo](https://github.com/${context.repository}/actions/workflows/pubblica.yml) con «Run workflow».\n\n${mark(stage(reason))}`,
   };
 }
 
@@ -163,6 +184,12 @@ export async function waitUntilLive(items, manifestUrl, { every = 20000, atMost 
     if (items.every(({ id }) => live.has(id)) || Date.now() + every > until) return live;
     await sleep(every);
   }
+}
+
+/** The id of a commit: it comes from the other machine, and goes into an address that is called with a token. */
+function commit(sha) {
+  if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new Error('non è un commit');
+  return sha;
 }
 
 async function main() {
@@ -227,24 +254,46 @@ async function main() {
   };
   const trouble = (reason) => {
     const issue = troubleIssue(reason, context);
-    return say(() => report('spedizione', issue, { now: true, answer: `non ancora: ${issue.title}. Che cosa fare è scritto qui sopra.` }));
+    return say(() => report(stage(reason), issue, { now: true, answer: `non ancora: ${issue.title}. Che cosa fare è scritto qui sopra.` }));
   };
 
   if (process.env.PRIVATO === 'false') return trouble('pubblico');
+  if (process.env.VECCHIA === 'true') {
+    process.exitCode = 1;
+    return trouble('vecchia');
+  }
   const results = await readFile(path.join(out, 'arrivo.json'), 'utf8').catch(() => null);
   if (!results) return trouble('preparazione');
-  const { head, site, ready, stopped, orphans } = JSON.parse(results);
+  const { head, site, problem, ready, stopped, orphans, unheard } = JSON.parse(results);
+  if (problem) {
+    context.problem = problem;
+    process.exitCode = 1; // the preparation did its part, but the photographs are still here: the run must not look fine
+    return trouble('galleria');
+  }
+  for (const issue of about('preparazione')) await say(() => close(issue, 'completed', 'Ora la preparazione funziona: chiudo.'));
 
   for (const item of stopped) {
     const answer = `**${plain(item.name)}** aspetta ancora:\n\n${list(item.reasons)}\n\nQui sopra trovi le righe aggiornate.`;
     await say(() => report(item.photo, waitingIssue(item, context), { now: item.sha === head, answer }));
   }
   for (const file of orphans) await say(() => report(file, orphanIssue(file, context)));
-  // An issue about something that is no longer here (it was deleted, or renamed) has nothing left to say.
-  const here = new Set([...[...stopped, ...ready].map(({ photo }) => photo), ...orphans, 'spedizione'].map(mark));
+  // Lines that say of no photograph, in the last upload: they were not used, and silence would look like a yes.
+  if (unheard && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch') {
+    const body = `@${context.who} nel riquadro ci sono delle righe che non dicono di quale foto parlano, e non le ho usate. Se sono per una foto che aspetta, scrivile nella pagina della sua [segnalazione](https://github.com/${repository}/issues); se sono per una foto nuova, caricala insieme alle sue righe.`;
+    await say(() => ask('POST', `/commits/${commit(unheard.sha)}/comments`, { body }));
+  }
+  // An issue about something that is no longer here has nothing left to say.
+  const here = new Set([...[...stopped, ...ready].map(({ photo }) => photo), ...orphans, 'spedizione', 'preparazione'].map(mark));
   for (const issue of open) {
     const [its] = issue.body?.match(/<!-- foto: \S+ -->/) ?? [];
-    if (its && !here.has(its)) await say(() => close(issue, 'not_planned', 'Questo file non è più in attesa: chiudo.'));
+    if (its && !here.has(its))
+      await say(() =>
+        close(
+          issue,
+          'not_planned',
+          `Questo file non è più in attesa: o è andato nella galleria, e allora l'originale è in [pubblicate](https://github.com/${repository}/tree/main/pubblicate), o è stato tolto o rinominato. Chiudo.`,
+        ),
+      );
   }
 
   const sent = await readFile(path.join(out, 'spedizione'), 'utf8').then(
@@ -267,8 +316,7 @@ async function main() {
     if (!issues.length) news.set(item.sha, [...(news.get(item.sha) ?? []), body]);
   }
   for (const [sha, bodies] of news) {
-    if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new Error(`non è un commit: ${sha}`); // it goes into an address, beside a token
-    await say(() => ask('POST', `/commits/${sha}/comments`, { body: `@${context.who} ${bodies.join('\n\n---\n\n')}` }));
+    await say(() => ask('POST', `/commits/${commit(sha)}/comments`, { body: `@${context.who} ${bodies.join('\n\n---\n\n')}` }));
   }
 }
 

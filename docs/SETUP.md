@@ -139,7 +139,8 @@ Serve a caricare le foto dal sito di GitHub, senza terminale: vedi [AGGIUNGERE-F
    «Una volta sola»: crea la chiave, la mette al suo posto e la prova.
 
 Le regole stanno tutte qui, negli script `scripts/arrivo*`: quello privato ha solo il workflow che li chiama, e usa
-sempre la versione di `main`.
+sempre la versione di `main`. Il workflow invece è una copia: quando qui cambia
+[arrivo/pubblica.yml](../arrivo/pubblica.yml) (Dependabot ne aggiorna le Action), ricopialo nel repository privato.
 
 ## Facoltativo: un dominio tuo per le immagini
 

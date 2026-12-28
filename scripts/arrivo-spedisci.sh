@@ -39,7 +39,7 @@ explain() {
     give_up chiave-sola-lettura 'la chiave può leggere la galleria ma non scriverci'
   elif grep -qiE 'rule violations|protected branch' "$out/push.log"; then
     give_up regole 'una regola su main della galleria impedisce di scriverci'
-  elif grep -qiE 'permission denied|invalid format|error in libcrypto|load key|repository not found' "$out/push.log"; then
+  elif grep -qiE 'permission denied|permission to .* denied|invalid format|error in libcrypto|load key|repository not found' "$out/push.log"; then
     give_up chiave-rifiutata 'la galleria non riconosce la chiave'
   fi
 }
@@ -51,10 +51,15 @@ if [ ! -s "$out/files" ]; then
   exit 0
 fi
 
-# The list was made where code from packages runs: it can name photographs, and nothing else.
+# What comes from the other machine, where code from packages runs, is looked at again before it enters a public history:
+# photographs and nothing else, small, with nothing in them but the image.
+heaviest=$(jq .images.sourceMaxBytes gallery.config.json)
 if grep -qvE '^photos/[a-z0-9-]+\.(jpg|yml)$' "$out/files"; then give_up altro 'nella lista da spedire non ci sono solo foto'; fi
 while IFS= read -r file; do
   [ -f "$out/$file" ] && [ ! -L "$out/$file" ] || give_up altro "manca $file"
+  if [ "$(wc -c < "$out/$file")" -gt "$heaviest" ] || LC_ALL=C grep -qaP 'Exif\x00\x00|http://ns\.adobe\.com/|ICC_PROFILE|Photoshop 3\.0' "$out/$file"; then
+    give_up altro "$file contiene altro oltre all'immagine"
+  fi
   cp -- "$out/$file" "$file"
 done < "$out/files"
 

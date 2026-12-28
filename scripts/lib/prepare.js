@@ -22,6 +22,7 @@ export async function prepareImage(input, images) {
 const HEADER = `# Testi e dati di scatto di questa fotografia.
 # "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
 # location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
 `;
 
 /** The text of a sidecar file. extra: a line of instructions to put after the first one. */

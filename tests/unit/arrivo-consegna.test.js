@@ -55,10 +55,11 @@ async function results(name, files) {
   return dir;
 }
 const shell = (script, args, env) => run('bash', [path.join(ROOT, 'scripts', script), ...args], { env: { ...process.env, ...env } });
+const CONFIG = JSON.stringify({ images: { sourceMaxBytes: 1000 } });
 const outcome = async (out) => (await readFile(path.join(out, 'spedizione'), 'utf8')).trim();
 
 test('sending: only the new photographs, on top of whatever changed in the gallery meanwhile', async () => {
-  const { server, copy } = await repository('galleria', { 'photos/a.jpg': 'a', 'README.md': 'x' });
+  const { server, copy } = await repository('galleria', { 'photos/a.jpg': 'a', 'README.md': 'x', 'gallery.config.json': CONFIG });
   const out = await results('esito', {
     'photos/lago.jpg': 'lago',
     'photos/lago.yml': 'title: Lago',
@@ -80,11 +81,22 @@ test('sending: only the new photographs, on top of whatever changed in the galle
 });
 
 test('sending: a list with anything but photographs is refused', async () => {
-  const { server, copy } = await repository('galleria-lista', { 'photos/a.jpg': 'a' });
+  const { server, copy } = await repository('galleria-lista', { 'photos/a.jpg': 'a', 'gallery.config.json': CONFIG });
   for (const name of ['.github/workflows/x.yml', 'photos/../scripts/x.jpg', 'photos/Lago.jpg', '/etc/passwd', 'photos/x.html']) {
     const out = await results('esito-lista', { files: `photos/a.jpg\n${name}\n`, commit: 'x', 'photos/a.jpg': 'b' });
     await assert.rejects(shell('arrivo-spedisci.sh', [copy, out], { GALLERIA_URL: server }), /non ci sono solo foto/, name);
     assert.equal(await outcome(out), 'altro');
+  }
+  assert.equal(await git(server, 'log', '--format=%s', 'main'), 'Inizio');
+});
+
+test('sending: nothing but the image enters a public history, whatever the other machine says', async () => {
+  const { server, copy } = await repository('galleria-serratura', { 'photos/a.jpg': 'a', 'gallery.config.json': CONFIG });
+  const marks = ['Exif\0\0MM', 'http://ns.adobe.com/xap/1.0/', 'ICC_PROFILE\0', 'Photoshop 3.0\0', 'x'.repeat(1001)];
+  for (const mark of marks) {
+    const image = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x80]), Buffer.from(mark), Buffer.from([0xfe, 0x00])]);
+    const out = await results('esito-serratura', { files: 'photos/a.jpg\n', commit: 'x', 'photos/a.jpg': image });
+    await assert.rejects(shell('arrivo-spedisci.sh', [copy, out], { GALLERIA_URL: server }), /altro oltre all'immagine/, mark.slice(0, 20));
   }
   assert.equal(await git(server, 'log', '--format=%s', 'main'), 'Inizio');
 });
@@ -123,6 +135,7 @@ test('the key: told apart when it is missing, refused or read-only, and never le
   assert.equal(await attempt({ CHIAVE_GALLERIA: '' }), 'chiave-manca');
   const withKey = { CHIAVE_GALLERIA: secret };
   assert.equal(await attempt({ ...withKey, SAYS: 'git@github.com: Permission denied (publickey).' }), 'chiave-rifiutata');
+  assert.equal(await attempt({ ...withKey, SAYS: 'ERROR: Permission to io/foto.git denied to deploy key' }), 'chiave-rifiutata');
   assert.equal(await attempt({ ...withKey, SAYS: 'Load key "/tmp/x/key": error in libcrypto' }), 'chiave-rifiutata');
   assert.equal(
     await attempt({ ...withKey, SAYS: 'ERROR: The key you are authenticating with has been marked as read only.' }),
@@ -219,10 +232,13 @@ test('the message for a photograph that waits leads to a page ready to be filled
   assert.ok(long.length < 10000);
   // The text file is there already: it is corrected, not created again.
   assert.match(waitingIssue({ ...WAITS, note: 'Lago 1.txt' }, context).body, /\/edit\/main\/Lago%201\.txt/);
+  assert.match(waitingIssue({ ...WAITS, note: 'x.txt', confirm: true }, context).body, /aggiungi una riga vuota in fondo/);
   // What is wrong is the file: no lines to fill in.
   const broken = waitingIssue({ ...WAITS, template: '', broken: true, reasons: ["non riesco ad aprire l'immagine (x)"] }, context).body;
   assert.match(broken, /\/upload\/main\/viaggio\) con lo stesso nome\. Le righe che hai già scritto restano/);
-  assert.match(waitingIssue({ ...WAITS, photo: 'x.raf', reasons: ['è un RAW'], template: '' }, context).body, /\/delete\/main\/x\.raf/);
+  const raw = waitingIssue({ ...WAITS, photo: 'x.raf', reasons: ['è un RAW'], template: '' }, context).body;
+  assert.match(raw, /\/delete\/main\/x\.raf[\s\S]*Quando il file non c'è più chiudo io/);
+  assert.match(body, /Quando sarà online chiudo io[\s\S]*\/delete\/main\/viaggio\/Lago_1\.jpg/); // there is always a way out
   assert.match(orphanIssue('DSCF9.txt', context).body, /docs\/AGGIUNGERE-FOTO\.md#modificare/);
 });
 
@@ -235,7 +251,16 @@ test('what is wrong with the delivery is called by its name', () => {
   assert.match(said('regole').body, /Bypass list/);
   assert.match(said('pubblico').title, /pubblico: gli originali si vedono/);
   assert.match(said('qualunque').body, /actions\/runs\/1/);
-  for (const reason of ['chiave-manca', 'preparazione', 'altro']) assert.match(said(reason).body, /^@andrea [\s\S]*non si è perso nulla/);
+  const wrong = troubleIssue('galleria', {
+    ...context,
+    problem: ['prova-uno.yml: un testo che contiene i due punti va messo tra virgolette'],
+  });
+  assert.match(
+    wrong.body,
+    /due punti[\s\S]*\[Correggi prova-uno\.yml\]\(https:\/\/github\.com\/io\/foto\/edit\/main\/photos\/prova-uno\.yml\)/,
+  );
+  for (const reason of ['chiave-manca', 'preparazione', 'vecchia', 'altro'])
+    assert.match(said(reason).body, /^@andrea [\s\S]*non si è perso nulla/);
 });
 
 /** Plays GitHub (issues and comments of a repository) and the published gallery. */
@@ -356,6 +381,10 @@ test('telling: one issue for each photograph that waits, one message for each up
   // A text without its photograph has an issue of its own, closed when the photograph or the text is no longer alone.
   assert.deepEqual(await again({ orphans: ['DSCF9.txt'] }), ['POST /issues', 'POST /issues/103/comments', 'PATCH /issues/103']);
   assert.deepEqual(await again({}), ['POST /issues/104/comments', 'PATCH /issues/104']);
+  assert.match(github.calls[0].body.body, /o è andato nella galleria[\s\S]*o è stato tolto o rinominato/);
+  // Lines that say of no photograph: an answer on the commit that has them.
+  assert.deepEqual(await again({ unheard: { sha: SHA } }), [`POST /commits/${SHA}/comments`]);
+  assert.match(github.calls[0].body.body, /^@andrea nel riquadro ci sono delle righe che non dicono di quale foto parlano/);
   github.close();
 });
 
@@ -365,13 +394,31 @@ test('telling: a preparation that failed closes nothing, and a message refused d
   const out = await results('esito-niente', { 'altro.txt': '' });
   await tell(out, github);
   assert.deepEqual(github.said(), ['POST /issues']);
-  assert.match(github.calls[0].body.title, /problema che non dipende da loro/);
+  assert.match(github.calls[0].body.title, /non sono riuscito a prepararle/);
+
+  // The gallery has an error of its own: which one, and where to put it right. The run does not look fine.
+  github.calls.length = 0;
+  await writeFile(path.join(out, 'arrivo.json'), JSON.stringify({ site, problem: ['a.yml: due punti'] }));
+  await assert.rejects(tell(out, github));
+  assert.deepEqual(github.said(), ['PATCH /issues/101', 'POST /issues/101/comments']);
+  assert.match(github.calls[0].body.body, /a\.yml: due punti/);
+  // Only half of the work was run again: nothing was sent, and it is said.
+  await assert.rejects(tell(out, github, { VECCHIA: 'true' }));
+  assert.match(github.calls.at(-2).body.title, /solo metà del lavoro/);
 
   github.calls.length = 0;
   github.state.refuses = ({ title }) => title?.startsWith('Lago_1');
   await writeFile(path.join(out, 'arrivo.json'), arrivo({ stopped: [WAITS, { ...WAITS, photo: 'y.jpg', name: 'y.jpg' }] }));
   await assert.rejects(tell(out, github), /avviso non riuscito/);
-  assert.match(github.calls[0].body.title, /^y\.jpg/);
+  // The preparation works again, so its issue is closed; then the photographs, each on its own.
+  assert.deepEqual(github.said(), [
+    'POST /issues/101/comments',
+    'PATCH /issues/101',
+    'POST /issues',
+    'POST /issues/7/comments',
+    'PATCH /issues/7',
+  ]);
+  assert.match(github.calls[2].body.title, /^y\.jpg/);
   github.close();
 });
 

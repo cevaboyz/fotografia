@@ -1,5 +1,6 @@
 # This file lives in the private repository, as .github/workflows/pubblica.yml. The copy in the gallery ("arrivo/") is
-# the one to change: everything that thinks is in the gallery's scripts, where it is tested.
+# the one to change, and then to copy here again: a new version of the actions it uses arrives there first. Everything
+# that thinks is in the gallery's scripts, where it is tested.
 name: Pubblica le foto
 
 on:
@@ -28,6 +29,7 @@ jobs:
     outputs:
       nuove: ${{ steps.prepara.outputs.nuove }}
       pronte: ${{ steps.prepara.outputs.pronte }}
+      tentativo: ${{ github.run_attempt }}
     steps:
       # The originals hold positions and serial numbers: if anybody can see them, better to stop and say so.
       - name: Controlla che questo repository sia privato
@@ -90,6 +92,11 @@ jobs:
     permissions:
       contents: write # files the originals away, comments on the commit
       issues: write # says what a photograph lacks
+    env:
+      # "Re-run failed jobs" would bring here the photographs prepared the time before: what has been corrected or taken
+      # away in the gallery since then would come back. They must be prepared again.
+      PRONTO: ${{ needs.prepara.result == 'success' && needs.prepara.outputs.tentativo == github.run_attempt }}
+      VECCHIA: ${{ needs.prepara.result == 'success' && needs.prepara.outputs.tentativo != github.run_attempt }}
     steps:
       - name: Prende la galleria
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,7 +107,7 @@ jobs:
           persist-credentials: false
 
       - name: Prende le foto preparate
-        if: needs.prepara.result == 'success'
+        if: env.PRONTO == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: esito
@@ -108,13 +115,13 @@ jobs:
 
       # Started by hand it runs in any case: with nothing to send, it tries the key.
       - name: Le manda alla galleria
-        if: needs.prepara.result == 'success' && (needs.prepara.outputs.nuove != '0' || github.event_name == 'workflow_dispatch')
+        if: env.PRONTO == 'true' && (needs.prepara.outputs.nuove != '0' || github.event_name == 'workflow_dispatch')
         run: bash galleria/scripts/arrivo-spedisci.sh galleria "$RUNNER_TEMP/esito"
         env:
           CHIAVE_GALLERIA: ${{ secrets.CHIAVE_GALLERIA }}
 
       - name: Prende le foto in arrivo
-        if: needs.prepara.result == 'success' && needs.prepara.outputs.pronte != '0'
+        if: env.PRONTO == 'true' && needs.prepara.outputs.pronte != '0'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
@@ -126,7 +133,7 @@ jobs:
           persist-credentials: false
 
       - name: Archivia gli originali
-        if: needs.prepara.result == 'success' && needs.prepara.outputs.pronte != '0'
+        if: env.PRONTO == 'true' && needs.prepara.outputs.pronte != '0'
         run: bash galleria/scripts/arrivo-archivia.sh arrivo "$RUNNER_TEMP/esito"
         env:
           GITHUB_TOKEN: ${{ github.token }}

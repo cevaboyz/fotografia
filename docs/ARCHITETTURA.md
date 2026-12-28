@@ -38,13 +38,14 @@ macchine diverse:
 | `consegna` | `scripts/arrivo-avvisi.js`   | Aspetta che la foto sia nel manifest pubblicato e lo dice; apre una segnalazione per ogni foto ferma | Il token del repository privato |
 
 - Il codice che viene da pacchetti (sharp, exifr, yaml) gira solo in `prepara`, dove non ci sono chiavi. Tra un lavoro e
-  l'altro passano file, che `consegna` controlla: solo `photos/<nome>.jpg` e `.yml` verso la galleria, solo
-  `pubblicate/` nel repository privato.
-- Le righe sono testo semplice (`scripts/lib/info.js`). Maiuscole, sinonimi e refusi evidenti sono capiti e segnalati;
-  una riga che non ha un posto chiaro ferma la foto, perché quello che esce di qui è pubblico per sempre. L'ipotesi, se
-  c'è, è già scritta nella pagina da confermare.
-- Conta quello che è stato scritto da quando il file è lì, e l'ultima volta vince: il commit che l'ha portato, un testo
-  con lo stesso nome, un nuovo caricamento.
+  l'altro passano file, che `consegna` ricontrolla: verso la galleria solo `photos/<nome>.jpg` e `.yml`, e nessuna immagine
+  che contenga altro oltre ai pixel; nel repository privato solo `pubblicate/`. Riavviare solo `consegna` non rispedisce
+  foto preparate prima.
+- Le righe sono testo semplice (`scripts/lib/info.js`), con due regole: ogni riga ha la sua voce davanti o comincia con
+  `#`, e vale solo l'ultimo testo scritto per quella foto, per intero. Una riga che non ha un posto chiaro ferma la foto,
+  perché quello che esce di qui è pubblico per sempre; l'ipotesi, se c'è, è già scritta nella pagina da confermare.
+- Un testo può arrivare con il commit che porta la foto, da un file `.txt` con lo stesso nome, o ricaricando la foto. Con
+  più foto insieme, ognuna ha le righe sotto il nome del suo file.
 - Una foto è in attesa finché sta fuori da `pubblicate/`: ogni esecuzione riguarda tutte quelle in attesa. Se una si
   interrompe a metà, la successiva riprende da lì senza doppioni. Si archivia un file solo se è ancora quello preparato:
   una versione nuova arrivata nel frattempo resta in attesa.
@@ -144,7 +145,8 @@ browser", la galleria online non funziona in un browser: è il segnale per annul
 - Senza JavaScript la galleria non mostra fotografie (c'è un messaggio). Le immagini non sono
   nell'HTML, quindi i motori di ricerca le indicizzano meno bene di una pagina statica.
 - Se GitHub Pages non risponde, la pagina mostra un messaggio con un pulsante per riprovare.
-- GitHub Pages mette in cache i file per circa 10 minuti: una foto nuova può comparire con questo ritardo.
+- GitHub Pages può tenere in cache il manifest per qualche minuto: una foto nuova può comparire con questo ritardo. Il
+  browser invece lo richiede a ogni visita.
 - Le fotografie sono pubbliche e scaricabili: il limite di 2400 px è l'unica protezione.
 - I controlli settimanali si disattivano dopo 60 giorni senza attività nel repository (regola di
   GitHub per i repository pubblici): vanno riattivati dalla scheda Actions.
