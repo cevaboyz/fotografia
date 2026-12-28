@@ -19,6 +19,8 @@
     "format": "prettier --write .",
     "test": "node --test \"tests/unit/*.test.js\"",
     "test:e2e": "playwright test",
+    "smoke": "node scripts/smoke.js",
+    "smoke:browser": "node scripts/smoke-browser.js",
     "check": "npm run validate && npm run test && npm run build && npm run build:demo && npm run lint && npm run test:e2e",
     "prepare": "node scripts/install-hooks.js"
   },

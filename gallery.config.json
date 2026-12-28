@@ -20,5 +20,17 @@
     "pagesMaxBytes": 950000000,
     "photosDirMaxBytes": 600000000
   },
-  "tagLabels": {}
+  "tagLabels": {
+    "alberi": { "en": "trees" },
+    "animali": { "en": "animals" },
+    "architettura": { "en": "architecture" },
+    "bianco-e-nero": { "en": "black and white" },
+    "cina": { "en": "china" },
+    "lago": { "en": "lake" },
+    "montagna": { "en": "mountains" },
+    "nebbia": { "en": "fog" },
+    "nuvole": { "en": "clouds" },
+    "persone": { "en": "people" },
+    "statue": { "en": "statues" }
+  }
 }

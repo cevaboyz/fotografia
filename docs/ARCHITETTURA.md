@@ -20,17 +20,18 @@
    - `dist/site-pages/`: copia completa pubblicata su GitHub Pages. Serve le immagini e funziona da
      anteprima; ha `noindex` perché è un duplicato.
    - `dist/site-ovh/fotografia/`: lo scheletro per il sito personale, con l'URL assoluto delle immagini.
-3. `site/assets/app.js` (nel browser): scarica il manifest, disegna griglia, filtri e scheda.
+3. `site/assets/app.js` (nel browser): scarica il manifest e disegna il mirino (una fotografia per
+   schermata), il pannello dei dati e i provini con i filtri per tema.
 
 ## Controlli automatici
 
-| Quando                   | Cosa                                                                                                                 |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Prima di ogni commit     | `.githooks/pre-commit`: validazione di `photos/`                                                                     |
-| Pull request e ogni push | `ci.yml`: validazione, test unitari e di pipeline, build, lint (ESLint, Prettier, validità HTML), test nel browser   |
-| Push su `main`           | `deploy.yml`: gli stessi controlli, poi pubblicazione su Pages, caricamento facoltativo sul sito, verifica dal vivo  |
-| Ogni settimana           | `monitor.yml`: verifica dal vivo. `security.yml`: vulnerabilità delle dipendenze, firme del registro, analisi CodeQL |
-| Ogni settimana           | Dependabot propone gli aggiornamenti di dipendenze e Action                                                          |
+| Quando                   | Cosa                                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prima di ogni commit     | `.githooks/pre-commit`: validazione di `photos/`                                                                                                              |
+| Pull request e ogni push | `ci.yml`: validazione, test unitari e di pipeline, build, lint (ESLint, Prettier, validità HTML), test nel browser                                            |
+| Push su `main`           | `deploy.yml`: gli stessi controlli, poi pubblicazione su Pages, caricamento facoltativo sul sito, verifica dal vivo (anche aprendo la galleria in un browser) |
+| Ogni settimana           | `monitor.yml`: verifica dal vivo. `security.yml`: vulnerabilità delle dipendenze, firme del registro, analisi CodeQL                                          |
+| Ogni settimana           | Dependabot propone gli aggiornamenti di dipendenze e Action                                                                                                   |
 
 I test nel browser usano due server locali su porte diverse, uno al posto di GitHub Pages e uno al
 posto del sito personale: così CORS e Content-Security-Policy sono provati davvero, su desktop e su
@@ -42,7 +43,8 @@ Pages entro 950 MB con avviso a 700 MB, cartella `photos/` entro 600 MB.
 ## Convivenza con il sito principale
 
 - La pagina usa la stessa chiave `theme-override` del sito per il tema giorno/notte: la scelta
-  fatta su una pagina vale anche sull'altra.
+  fatta su una pagina vale anche sull'altra. Il tema vale per i provini (di giorno un tavolo luminoso);
+  il mirino resta scuro a ogni ora.
 - Verificato il 19 dicembre 2026 sul sito online: chiave del tema, service worker e pagine
   `/privacy/` e `/en/privacy/` a cui punta il piè di pagina. Se il sito cambia, vanno ricontrollati.
 - Il service worker del sito tratta `/fotografia/` come una normale pagina HTML (prima la rete,
@@ -54,7 +56,36 @@ Pages entro 950 MB con avviso a 700 MB, cartella `photos/` entro 600 MB.
   tag `<meta>` della pagina.
 - Il deploy del sito non cancella nulla sul server e la sua pulizia tocca solo `_astro/`.
 
+## Interfaccia
+
+- L'indirizzo segue la fotografia nel mirino (`#foto=<nome>`), così si può copiare e mandare. Viene
+  riscritto sul posto: scorrere la serie non allunga la cronologia. I provini aggiungono una voce alla
+  cronologia: Indietro li chiude.
+- Mentre la serie scorre la pagina aggiorna solo il contatore: titolo, dati e nitidezza seguono quando
+  la foto arriva. Il lavoro fatto durante lo scorrimento fa saltare un fotogramma ad alcuni browser.
+- I testi stanno in `site/strings.json`, in italiano e in inglese; i temi sono scritti come parole, o
+  con l'etichetta data in `tagLabels` (in `gallery.config.json`) per ciascuna lingua.
+
+## Tornare indietro
+
+Lo scheletro sul sito nasce dal contenuto di `main`. Per tornare alla versione precedente si annulla
+il commit e si lascia fare alla pubblicazione:
+
+```bash
+git revert <commit>
+```
+
+```bash
+git push
+```
+
+Il workflow Deploy ricostruisce lo scheletro, vede che è diverso da quello online e lo ricarica; le
+fotografie non cambiano. Se il workflow fallisce all'ultimo passo, "Open the live gallery in a
+browser", la galleria online non funziona in un browser: è il segnale per annullare.
+
 ## Limiti noti
+
+- I test automatici usano Chromium, anche emulando un telefono. Safari e Firefox non ne fanno parte.
 
 - Senza JavaScript la galleria non mostra fotografie (c'è un messaggio). Le immagini non sono
   nell'HTML, quindi i motori di ricerca le indicizzano meno bene di una pagina statica.

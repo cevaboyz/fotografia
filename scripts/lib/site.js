@@ -7,9 +7,10 @@ import path from 'node:path';
 import { ROOT } from './config.js';
 
 const SITE_DIR = path.join(ROOT, 'site');
+// Exactly the faces styles.css names: every other weight would be dead weight on the skeleton.
 const FONT_FILES = [
-  ['@fontsource/ibm-plex-mono', ['latin-400', 'latin-ext-400', 'latin-500', 'latin-600']],
-  ['@fontsource/space-grotesk', ['latin-600', 'latin-ext-600']],
+  ['@fontsource/ibm-plex-mono', ['latin-400', 'latin-ext-400', 'latin-500']],
+  ['@fontsource/space-grotesk', ['latin-300', 'latin-500']],
 ];
 
 export const escapeHtml = (value) =>

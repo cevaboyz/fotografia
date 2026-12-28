@@ -1,4 +1,6 @@
-/* Same design tokens as the main site, so the gallery reads as one of its sections. */
+/* "Visore": the gallery seen through the viewfinder of a camera.
+   Fonts and colours are the ones of the main site. No inline styles anywhere: the page's policy forbids them. */
+
 @font-face {
   font-family: 'IBM Plex Mono';
   font-style: normal;
@@ -25,71 +27,44 @@
   font-weight: 500;
   font-display: swap;
   src: url('fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
-    U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'IBM Plex Mono';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
-    U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: 'Space Grotesk';
   font-style: normal;
-  font-weight: 600;
+  font-weight: 300;
   font-display: swap;
-  src: url('fonts/space-grotesk-latin-600-normal.woff2') format('woff2');
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
-    U+FEFF, U+FFFD;
+  src: url('fonts/space-grotesk-latin-300-normal.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Space Grotesk';
   font-style: normal;
-  font-weight: 600;
+  font-weight: 500;
   font-display: swap;
-  src: url('fonts/space-grotesk-latin-ext-600-normal.woff2') format('woff2');
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
-    U+2C60-2C7F, U+A720-A7FF;
+  src: url('fonts/space-grotesk-latin-500-normal.woff2') format('woff2');
 }
 
 :root {
-  --bg: #f3f0e7;
-  --surface: #f3f0e7e6;
-  --surface-solid: #fbfaf5;
-  --fg: #0b0b0b;
-  --muted: #4f534d;
-  --line: #0b0b0b;
-  --line-soft: #0b0b0b2e;
-  --accent: #0b7a3d;
-  --accent-2: #0b0b0b;
-  --on-accent: #f3f0e7;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
-  --header-h: 4rem;
-  /* Spacing follows one scale (multiples of 4px: 4, 8, 12, 16, 24, 32, 48, 64). Distances say what
-     belongs together: tight inside a group, wide between groups. */
-  color-scheme: light;
-}
-.dark {
   --bg: #060914;
-  --surface: #060914d6;
-  --surface-solid: #0b1022;
+  --surface: #0b1022;
   --fg: #e6fff6;
   --muted: #9db4ad;
   --line: #2e3470;
-  --line-soft: #2e347099;
   --accent: #00ffa3;
   --accent-2: #ff2e88;
   --on-accent: #060914;
-  color-scheme: dark;
+
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Geometry of the instrument. The photograph gets whatever these leave free, and nothing is drawn over it. */
+  --bar: 3.25rem; /* top bar */
+  --gutter: 1.375rem; /* side margins: the brackets and the frame scale live here */
+  --foot: 10.75rem; /* title, shooting data and the keys */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
 }
 
 *,
@@ -97,936 +72,1942 @@
 *::after {
   box-sizing: border-box;
 }
-html {
-  background: var(--bg);
-  scroll-padding-top: calc(var(--header-h) + 0.5rem);
-  -webkit-text-size-adjust: 100%;
-}
-/* The page behind an open photo must not scroll. */
-html:has(dialog[open]) {
-  overflow: hidden;
-}
-body {
-  margin: 0;
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  line-height: 1.6;
-  letter-spacing: -0.01em;
-  color: var(--fg);
-  background: var(--bg);
-}
-main {
-  flex: 1;
-  padding-top: var(--header-h);
-}
-h1,
-h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-p {
-  margin: 0;
-}
-a {
-  color: inherit;
-}
-::selection {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+
 [hidden] {
   display: none !important;
 }
 
-.wrap {
-  width: 100%;
-  max-width: 72rem;
-  margin-inline: auto;
-  /* env(): keeps content clear of the notch when the phone is held sideways. */
-  padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
-}
-@media (min-width: 40rem) {
-  .wrap {
-    padding-inline: 1.5rem;
-  }
-}
-@media (min-width: 64rem) {
-  .wrap {
-    padding-inline: 2rem;
-  }
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
 }
 
-.label-term {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.accent {
-  color: var(--accent);
-}
-.muted {
-  color: var(--muted);
-}
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--line);
+/* The size is set on the body, never on the root: every measure below is in rem and must stay 16 px to the rem,
+   or touch targets and type shrink with it. */
+body {
+  color: var(--fg);
+  font: 400 0.875rem/1.5 var(--font-mono);
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.btn-term {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-  padding: 0.5rem 0.75rem;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-decoration: none;
-  color: var(--accent);
-  background: none;
-  border: 1px solid var(--accent);
-  border-radius: 0;
-  cursor: pointer;
+p,
+h1,
+h2,
+dl,
+dd,
+figure,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
 }
-/* Terminal-style brackets. The second declaration gives them an empty spoken form, so
-   screen readers announce "info" and not "[ info ]"; older browsers keep the first one. */
-.btn-term::before {
-  content: '[';
-  content: '[' / '';
+
+ul,
+ol {
+  list-style: none;
 }
-.btn-term::after {
-  content: ']';
-  content: ']' / '';
+
+/* A quick second tap on a control is a second press, not a request to zoom the page. */
+button,
+a {
+  touch-action: manipulation;
 }
-/* Fingers need a bigger target than a mouse pointer. */
-@media (pointer: coarse) {
-  .btn-term {
-    min-height: 2.75rem;
-    padding-inline: 0.75rem;
-  }
+
+button {
+  font: inherit;
+  color: inherit;
 }
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
-  margin: -1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.btn-term:hover,
-.btn-term[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.btn-ghost {
-  color: var(--fg);
-  border-color: var(--line);
-}
-.btn-ghost:hover,
-.btn-ghost[aria-pressed='true'] {
-  background: var(--fg);
-  color: var(--bg);
-}
 
-.skip-link {
-  position: absolute;
-  top: -100%;
-  left: 50%;
-  z-index: 100;
-  transform: translateX(-50%);
-  padding: 0.75rem 1.5rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.skip-link:focus {
-  top: 0;
-}
-
-/* Header */
-.site-header {
+.noscript {
   position: fixed;
-  inset: 0 0 auto;
-  z-index: 50;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-  backdrop-filter: blur(12px);
+  inset: 40% 1.5rem auto;
+  text-align: center;
 }
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  height: var(--header-h);
-}
+
+/* ---------------------------------------------------------------- shared pieces */
+
 .logo {
-  font-size: 1.125rem;
-  font-weight: 600;
+  font: 500 1.25rem/1 var(--font-display);
+  letter-spacing: -0.02em;
   text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.logo__caret {
   color: var(--accent);
+  animation: caret 1.1s steps(1) infinite;
 }
-.caret {
-  animation: caret-blink 1s step-end infinite;
-}
-@keyframes caret-blink {
+
+@keyframes caret {
   50% {
     opacity: 0;
   }
 }
-.crumbs {
-  display: flex;
-  gap: 0.5rem;
-  flex: 1;
-  min-width: 0;
+
+.crumb {
   color: var(--muted);
+  font-size: 0.8125rem;
 }
-.crumbs a {
-  text-decoration: none;
+
+.crumb::before {
+  content: '/';
+  margin-right: 0.5rem;
+  color: var(--line);
+}
+
+/* The portfolio writes its buttons between square brackets. */
+.key {
+  min-height: 2.75rem;
+  padding: 0 0.125rem;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.key::before {
+  content: '[';
+  content: '[' / '';
+  color: var(--accent);
+  margin-right: 0.125rem;
+}
+
+.key::after {
+  content: ']';
+  content: ']' / '';
+  color: var(--accent);
+  margin-left: 0.125rem;
+}
+
+.key[aria-expanded='true'],
+.key[aria-pressed='true'] {
   color: var(--accent);
 }
-.crumbs [aria-current] {
-  color: var(--fg);
+
+/* A key is wider than its ink (its padding, and the space the typeface leaves beside a bracket). At the two ends
+   of a row it is pulled out by that much, so that the brackets stand on the column the text around them keeps. */
+.keys .key:first-child {
+  margin-left: var(--pull, 0);
+}
+
+.keys .key:last-child {
+  margin-right: var(--pull, 0);
+}
+
+.panel__tags {
+  margin-left: -0.3125rem;
+}
+
+.panel__head .key,
+.sheet__top .key:last-child {
+  margin-right: -0.3125rem;
+}
+
+@media (hover: hover) {
+  .key:hover {
+    color: var(--accent);
+  }
+}
+
+/* Text that rolls like the counter of a camera when its value changes. */
+.roll {
+  display: inline-grid;
   overflow: hidden;
-  text-overflow: ellipsis;
-}
-.actions {
-  display: flex;
-  gap: 0.5rem;
+  vertical-align: bottom;
 }
 
-/* Sections */
-.intro {
-  padding-block: 1.5rem 0.25rem;
-}
-.gallery {
-  padding-block: 1rem 3rem;
-  /* Reserves the space before the photos arrive, so the footer does not jump down when they do. */
-  min-height: 100dvh;
-}
-.section-head {
-  display: flex;
-  align-items: flex-end;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-.section-head .label-term {
-  padding-bottom: 0.5rem;
-}
-.section-head h1 {
-  font-size: clamp(1.75rem, 5vw, 2.75rem);
-  outline: none; /* focused only by the "back to top" button, as a landing point */
-}
-.section-head h2 {
-  font-size: clamp(1.25rem, 3.5vw, 1.875rem);
-}
-.rule {
-  flex: 1;
-  height: 1px;
-  margin-bottom: 0.5rem;
-  background: var(--line-soft);
-}
-.lead {
-  max-width: 44rem;
-  font-size: 0.92rem;
-  color: var(--muted);
-}
-.stats {
-  margin-top: 0.75rem;
-  min-height: 1.2em;
-}
-@media (min-width: 40rem) {
-  .intro {
-    padding-block: 3rem 0.75rem;
-  }
-  .gallery {
-    padding-block: 1.5rem 4rem;
-  }
-  .section-head {
-    margin-bottom: 1.5rem;
-  }
-  .lead {
-    font-size: 1rem;
-  }
-}
-
-/* Filters: one line that scrolls sideways on phones (a cut-off button hints at more),
-   wrapping rows where there is room. */
-.filters {
-  display: flex;
-  gap: 0.5rem;
-  margin: 0 -1rem 1rem;
-  padding: 2px 1rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: 1rem;
-  /* The row fades out at the right edge: a hint that it scrolls. */
-  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
-}
-.filters::-webkit-scrollbar {
-  display: none;
-}
-.filters .btn-term {
-  flex: none;
-  white-space: nowrap;
-  scroll-snap-align: start;
-}
-@media (min-width: 40rem) {
-  .filters {
-    flex-wrap: wrap;
-    margin: 0 0 1.5rem;
-    padding: 0;
-    overflow: visible;
-    mask-image: none;
-  }
-}
-.status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 1.5rem;
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-
-/* Grid. Phones: one photo per row, edge to edge. Wider screens: rows that fill the width
-   exactly, computed in app.js (--w and --h per tile); until then a flexible fallback. */
-.grid {
-  --row-px: 250;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 2rem 0;
-  margin: 0 -1rem;
-  padding: 0;
-  list-style: none;
-}
-.tile {
-  position: relative;
-  flex: 0 0 100%;
+.roll > * {
+  grid-area: 1 / 1;
   min-width: 0;
 }
-.tile a {
-  display: block;
-  color: inherit;
-  text-decoration: none;
+
+.roll__cur {
+  animation: roll-in 0.32s var(--ease) both;
 }
-.tile a:focus-visible {
-  outline: none; /* drawn on the frame instead, where it hugs the photo */
+
+.roll__old {
+  animation: roll-out 0.2s ease-in both;
 }
-.tile-frame {
-  display: block;
-  position: relative;
+
+@keyframes roll-in {
+  from {
+    transform: translateY(70%);
+    opacity: 0;
+  }
+}
+
+@keyframes roll-out {
+  to {
+    transform: translateY(-70%);
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- ambient light */
+
+/* The room takes a little of the colour of the photograph in view: its tiny preview, blown up and blurred.
+   It is blurred small and then enlarged: the same picture for a fraction of the work on a phone. */
+.ambient {
+  position: fixed;
+  inset: 0;
   overflow: hidden;
-  /* A tall portrait is trimmed to 4:5 here so it never takes more than a screen; the viewer shows it whole. */
-  aspect-ratio: max(0.8, var(--ar, 1.5));
-  background-color: var(--surface-solid);
+  pointer-events: none;
+}
+
+.ambient__layer {
+  position: absolute;
+  left: 35%;
+  top: 35%;
+  width: 30%;
+  height: 30%;
+  transform: scale(4.2);
+  will-change: opacity, transform;
+  opacity: 0;
+  transition: opacity 0.7s linear;
+}
+
+/* The blur belongs to this inner element, not to the layer that fades and is scaled. Here it is painted once, when
+   the photograph changes; on the layer itself it would be worked out again at every frame the reel moves, and a
+   device without a strong graphics chip would fall behind the finger. */
+.ambient__light {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(0.75rem) saturate(1.25);
+}
+
+.ambient__layer.is-on {
+  opacity: 0.3;
+}
+
+/* Light stays around the photograph; the edges of the room go back to the dark of the site. */
+.ambient::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* The first gradient is for browsers that cannot mix colours: a plainer falloff, the same idea. */
+  background: radial-gradient(ellipse 75% 60% at 50% 45%, transparent 0%, var(--bg) 100%);
+  background: radial-gradient(
+    ellipse 75% 60% at 50% 45%,
+    transparent 0%,
+    color-mix(in srgb, var(--bg) 70%, transparent) 70%,
+    var(--bg) 100%
+  );
+}
+
+/* ---------------------------------------------------------------- the finder */
+
+.finder {
+  position: fixed;
+  inset: 0;
+}
+
+.reel {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  /* The reel only moves up and down. Two fingers may still enlarge the page; a double tap on the photograph
+     must not, because a tap already means something here. */
+  touch-action: pan-y pinch-zoom;
+  scrollbar-width: none;
+  outline: none; /* its keyboard focus is shown by the brackets, see below */
+}
+
+.reel::-webkit-scrollbar {
+  display: none;
+}
+
+.frame {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.frame__stage {
+  position: absolute;
+  top: calc(var(--bar) + var(--safe-t) + 0.5rem);
+  bottom: calc(var(--foot) + var(--safe-b));
+  left: calc(var(--gutter) + var(--safe-l));
+  right: calc(var(--gutter) + var(--safe-r));
+  display: grid;
+  place-items: center;
+  place-content: center;
+}
+
+.photo {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background-color: var(--surface);
+  background-size: cover;
+  background-position: center;
+  cursor: zoom-in;
+  transition:
+    width 0.34s var(--ease),
+    height 0.34s var(--ease),
+    transform 0.34s var(--ease);
+}
+
+.photo picture,
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Out of focus: only the blurred preview shows. In focus: the file fades in, with the slight "breathing" of a lens. */
+.photo img {
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.035);
+  transition:
+    opacity 0.3s linear,
+    transform 0.55s var(--ease);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.frame.is-sharp .photo img {
+  opacity: 1;
+  transform: none;
+}
+
+/* A file that did not arrive: the blurred preview stays, with a word and a way to ask again. */
+.photo__missing {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-content: center;
+  justify-items: center;
+  gap: 0.375rem;
+  cursor: default;
+}
+
+.frame.is-missing .photo__missing {
+  display: grid;
+}
+
+.photo__missing p,
+.photo__missing .key {
+  padding: 0 0.75rem;
+  background: var(--bg);
+}
+
+.photo__missing p {
+  padding-block: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+/* While the page asks for the file again the key stays in its place, at rest. */
+.photo__missing .key[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* A landscape photograph can fill a portrait screen lying on its side: the visitor turns the phone. */
+.photo.is-turned {
+  transform: rotate(90deg);
+}
+
+.finder.is-clean .photo {
+  cursor: zoom-out;
+}
+
+.finder.is-clean .frame__stage {
+  top: var(--safe-t);
+  bottom: var(--safe-b);
+  left: var(--safe-l);
+  right: var(--safe-r);
+}
+
+/* ---------------------------------------------------------------- the instrument around it */
+
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.25s linear,
+    visibility 0s;
+}
+
+.hud a,
+.hud button,
+.hud .scale {
+  pointer-events: auto;
+}
+
+.finder.is-clean .hud,
+.finder.is-scrubbing .plate,
+.finder.is-scrubbing .readout {
+  opacity: 0;
+}
+
+.finder.is-clean .hud {
+  visibility: hidden;
+  transition:
+    opacity 0.25s linear,
+    visibility 0s 0.25s;
+}
+
+.hud__top {
+  position: absolute;
+  top: var(--safe-t);
+  left: calc(var(--gutter) + var(--safe-l));
+  right: calc(var(--gutter) + var(--safe-r));
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.counter {
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  font: 300 1.75rem/1.15 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.counter__of {
+  margin: 0 0.25rem 0 0.375rem;
+  color: var(--muted);
+  font: 400 0.75rem/1 var(--font-mono);
+}
+
+.counter__total {
+  color: var(--muted);
+  font: 400 0.75rem/1 var(--font-mono);
+}
+
+.chip {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 0.75rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* The key is 44 px tall for the thumb; the box the eye sees is smaller. */
+.chip span {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--accent);
+}
+
+.chip span::after {
+  content: '×';
+  content: '×' / '';
+  margin-left: 0.375rem;
+}
+
+/* Focus brackets: they hug the frame in view, loosen while the visitor moves and close with a blink when the file is sharp. */
+.brackets {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  color: var(--muted);
+  color: color-mix(in srgb, var(--fg) 55%, transparent);
+  transition:
+    left 0.34s var(--ease),
+    top 0.34s var(--ease),
+    width 0.34s var(--ease),
+    height 0.34s var(--ease),
+    color 0.4s linear,
+    opacity 0.2s linear,
+    transform 0.3s var(--ease);
+}
+
+.brackets i {
+  position: absolute;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 0 solid currentColor;
+}
+
+.brackets i:nth-child(1) {
+  left: 0;
+  top: 0;
+  border-left-width: 1.5px;
+  border-top-width: 1.5px;
+}
+
+.brackets i:nth-child(2) {
+  right: 0;
+  top: 0;
+  border-right-width: 1.5px;
+  border-top-width: 1.5px;
+}
+
+.brackets i:nth-child(3) {
+  left: 0;
+  bottom: 0;
+  border-left-width: 1.5px;
+  border-bottom-width: 1.5px;
+}
+
+.brackets i:nth-child(4) {
+  right: 0;
+  bottom: 0;
+  border-right-width: 1.5px;
+  border-bottom-width: 1.5px;
+}
+
+.brackets.is-seeking {
+  opacity: 0.6;
+}
+
+/* While the reel moves the brackets open a little and dim, without anything being measured again:
+   they take their new place when the reel arrives. */
+.brackets.is-moving {
+  opacity: 0.45;
+  transform: scale(1.025);
+}
+
+/* Stopped on a file that did not come: the second colour of the site, and no hunting. */
+.brackets.is-missing {
+  color: var(--accent-2);
+  opacity: 1;
+}
+
+.brackets.is-locked {
+  color: var(--accent);
+  transition-duration: 0.34s, 0.34s, 0.34s, 0.34s, 0s, 0.2s, 0.3s;
+  animation: lock 0.42s steps(1) 1;
+}
+
+@keyframes lock {
+  0%,
+  40%,
+  80% {
+    opacity: 1;
+  }
+
+  20%,
+  60% {
+    opacity: 0.2;
+  }
+}
+
+/* Keyboard focus on the series of photographs: the brackets stay lit, thicker, around the frame in view. */
+.reel:focus-visible ~ .hud .brackets {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.reel:focus-visible ~ .hud .brackets i {
+  border-width: 0;
+  box-shadow: none;
+}
+
+.reel:focus-visible ~ .hud .brackets i:nth-child(1) {
+  border-left-width: 3px;
+  border-top-width: 3px;
+}
+
+.reel:focus-visible ~ .hud .brackets i:nth-child(2) {
+  border-right-width: 3px;
+  border-top-width: 3px;
+}
+
+.reel:focus-visible ~ .hud .brackets i:nth-child(3) {
+  border-left-width: 3px;
+  border-bottom-width: 3px;
+}
+
+.reel:focus-visible ~ .hud .brackets i:nth-child(4) {
+  border-right-width: 3px;
+  border-bottom-width: 3px;
+}
+
+/* The frame scale: one tick per photograph. Drag along it to run through the series. */
+.scale {
+  position: absolute;
+  top: calc(var(--bar) + var(--safe-t) + 0.5rem);
+  bottom: calc(var(--foot) + var(--safe-b));
+  right: var(--safe-r);
+  width: 1.75rem;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.scale__ticks {
+  position: absolute;
+  inset: 0.375rem 0;
+}
+
+.scale__ticks i {
+  position: absolute;
+  right: 0.125rem;
+  width: 0.3125rem;
+  height: 1px;
+  background: var(--muted);
+  background: color-mix(in srgb, var(--fg) 42%, transparent);
+  font-style: normal;
+  transform-origin: right;
+  animation: tick 0.4s var(--ease) both;
+  animation-delay: calc(var(--i) * 9ms + 0.35s);
+}
+
+.scale__ticks i.is-major {
+  width: 0.5rem;
+  background: var(--fg);
+  background: color-mix(in srgb, var(--fg) 80%, transparent);
+}
+
+@keyframes tick {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.scale__mark {
+  position: absolute;
+  right: 0.125rem;
+  width: 0.75rem;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--accent);
+  transition: top 0.3s var(--ease);
+}
+
+.finder.is-scrubbing .scale__mark {
+  width: 1.25rem;
+  transition: none;
+}
+
+/* While the visitor runs along the scale: a stream of blurred frames and one large frame number. */
+.scrub {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.scrub__preview {
+  position: absolute;
   background-size: cover;
   background-position: center;
 }
-.tile a:focus-visible .tile-frame {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+
+/* The frames run dimmed behind the number, which has to be read while the thumb moves. */
+.scrub__preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(6 9 20 / 45%);
 }
-.tile picture {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.tile img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  transition:
-    opacity 0.4s ease-out,
-    transform 0.6s ease-out;
-}
-.tile img.is-loaded {
-  opacity: 1;
-}
-/* Caption under the photo: number, title, shooting data. Nothing printed on the image. */
-.tile-caption {
+
+.scrub__n {
+  position: absolute;
+  inset: 0;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 0.5rem;
-  align-items: baseline;
-  padding: 0.5rem 1rem 0;
+  place-items: center;
+  padding-bottom: 12%;
+  font: 300 clamp(7rem, 38vw, 15rem) / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+  text-shadow:
+    0 0 0.75rem rgb(6 9 20 / 90%),
+    0 0 2.5rem rgb(6 9 20 / 60%);
 }
-.tile-index {
-  color: var(--accent);
-}
-.tile-title {
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 0.95rem;
-  line-height: 1.3;
-  text-overflow: ellipsis;
+
+.scrub__title {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + clamp(2.5rem, 13vw, 6rem));
+  transform: translateX(-50%);
+  max-width: calc(100% - 4rem);
+  padding: 0.25rem 0.625rem;
+  background: rgb(6 9 20 / 78%);
   white-space: nowrap;
-}
-.tile-meta {
-  grid-column: 2;
   overflow: hidden;
-  font-size: 0.68rem;
+  text-overflow: ellipsis;
+}
+
+.finder.is-scrubbing .reel {
+  visibility: hidden;
+}
+
+/* Title and place. */
+.plate {
+  position: absolute;
+  left: calc(var(--gutter) + var(--safe-l));
+  right: calc(var(--gutter) + var(--safe-r));
+  bottom: calc(6.5rem + var(--safe-b));
+  transition: opacity 0.2s linear;
+}
+
+.plate__title {
+  display: grid;
+  font: 300 1.875rem/1.12 var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.plate__title > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-bottom: 0.12em; /* room for descenders inside the clipped roll */
+}
+
+.plate__title[data-fit='m'] {
+  font-size: 1.625rem;
+}
+
+.plate__title[data-fit='s'] {
+  font-size: 1.375rem;
+}
+
+.plate__meta {
+  display: grid;
+  margin-top: 0.125rem;
   color: var(--muted);
-  text-overflow: ellipsis;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
-.grid.is-fresh .tile {
-  animation: tile-in 0.5s ease-out both;
-  animation-delay: calc(var(--i, 0) * 40ms);
-}
-@keyframes tile-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+
+.plate__meta > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-@media (min-width: 40rem) {
-  .grid {
-    gap: 0.75rem;
-    margin: 0;
-  }
-  .tile {
-    flex: calc(var(--ar, 1.5) * 100) 1 calc(var(--ar, 1.5) * 15rem);
-  }
-  .tile-frame {
-    aspect-ratio: var(--ar, 1.5);
-  }
-  .grid.is-justified .tile {
-    flex: 0 0 auto;
-    width: var(--w);
-  }
-  .grid.is-justified .tile-frame {
-    height: var(--h);
-    aspect-ratio: auto;
-  }
-  .tile-caption {
-    padding-inline: 0;
-  }
-}
-@media (min-width: 64rem) {
-  .grid {
-    --row-px: 310;
-  }
+.plate__retry {
+  margin-top: 0.5rem;
 }
 
-/* Touch screens keep the caption under each photo: rows need more air between them than
-   there is between a photo and its own caption, or the caption reads as belonging to the row below. */
-@media (min-width: 40rem) and (hover: none) {
-  .grid {
-    row-gap: 1.5rem;
-  }
+/* Shooting data, written as a camera shows them under the image. */
+.readout {
+  position: absolute;
+  left: calc(var(--gutter) + var(--safe-l));
+  right: calc(var(--gutter) + var(--safe-r));
+  bottom: calc(3.25rem + var(--safe-b));
+  display: flex;
+  gap: 0 1.125rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: opacity 0.2s linear;
 }
 
-/* With a mouse the caption stays out of the way and appears over the photo on hover. */
-@media (min-width: 40rem) and (hover: hover) {
-  .tile-caption {
-    position: absolute;
-    inset: auto 0 0;
-    padding: 3rem 0.75rem 0.5rem;
-    color: #e6fff6;
-    /* Dark enough behind the text to stay readable over a bright photo. */
-    background: linear-gradient(to top, #060914f2 0%, #060914d9 55%, #06091400 100%);
-    opacity: 0;
-    transition: opacity 0.2s ease-out;
-    pointer-events: none;
-  }
-  .tile-index,
-  .tile-meta {
-    color: #00ffa3;
-  }
-  .tile a:hover .tile-caption,
-  .tile a:focus-visible .tile-caption {
-    opacity: 1;
-  }
-  .tile a:hover .tile-frame {
-    outline: 1px solid var(--accent);
-    outline-offset: -1px;
-  }
-  .tile a:hover img {
-    transform: scale(1.02);
-  }
+.readout.is-empty {
+  color: var(--muted);
+  font-weight: 400;
 }
 
-.grid-end {
+.keys {
+  --pull: -0.3125rem; /* see ".key": the end keys of this row stand on the column */
+
+  position: absolute;
+  left: calc(var(--gutter) + var(--safe-l));
+  right: calc(var(--gutter) + var(--safe-r));
+  bottom: calc(0.375rem + var(--safe-b));
   display: flex;
   align-items: center;
-  gap: 1rem;
-  margin-top: 2rem;
-}
-.grid-end .rule {
-  margin: 0;
+  justify-content: space-between;
 }
 
-/* Footer */
-.site-footer {
-  padding-block: 3rem;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+/* A quiet cue on arrival; it goes away at the first move. */
+.hint {
+  position: absolute;
+  right: calc(var(--gutter) + var(--safe-r));
+  bottom: calc(6.5rem + var(--safe-b));
+  padding-right: 0.75rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.625;
+  animation: rise 0.6s var(--ease) 1.2s both;
+  transition: opacity 0.4s linear;
 }
-.footer-top {
+
+.hint::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0.1875rem;
+  width: 1px;
+  height: 0.875rem;
+  background: var(--accent);
+  transform-origin: top;
+  animation: cue 1.8s var(--ease) infinite;
+}
+
+@keyframes cue {
+  0% {
+    transform: scaleY(0);
+  }
+
+  55% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scaleY(1);
+    opacity: 0;
+  }
+}
+
+.finder.has-moved .hint,
+.finder.has-panel .hint,
+.finder.is-scrubbing .hint {
+  opacity: 0;
+}
+
+/* Arrival: the instrument switches on around the photograph. */
+.hud__top,
+.plate,
+.readout,
+.keys {
+  animation: rise 0.6s var(--ease) both;
+}
+
+.plate {
+  animation-delay: 0.2s;
+}
+
+.readout {
+  animation-delay: 0.3s;
+}
+
+.keys {
+  animation-delay: 0.4s;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+body.is-booting .hud {
+  visibility: hidden;
+}
+
+/* While the photographs are on their way. It shows only after a moment: a fast connection never sees it. */
+.boot {
+  display: none;
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  animation: boot-in 0.3s 0.7s both;
+}
+
+body.is-booting .boot {
+  display: grid;
+}
+
+/* Without scripts nothing is on its way: the page says so in its own words (see .noscript). */
+html.no-js .boot {
+  display: none;
+}
+
+@keyframes boot-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The photographs could not be loaded: only the message and a way to try again remain. */
+.finder.is-failed .scale,
+.finder.is-failed .keys,
+.finder.is-failed .counter,
+.finder.is-failed .hint,
+.finder.is-failed .readout,
+.finder.is-failed .brackets {
+  display: none;
+}
+
+.finder.is-failed .plate__title > *,
+.finder.is-failed .plate__meta,
+.finder.is-failed .plate__meta > * {
+  white-space: normal;
+}
+
+.finder.is-failed .plate {
+  bottom: 40%;
+}
+
+/* With only the photograph on screen, one line says how to come back and then goes away. */
+.cue {
+  position: absolute;
+  left: 50%;
+  bottom: calc(1.25rem + var(--safe-b));
+  transform: translateX(-50%);
+  padding: 0.375rem 0.75rem;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s linear;
+}
+
+.cue.is-on {
+  opacity: 0.92;
+}
+
+.cue__mouse {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cue__touch {
+    display: none;
+  }
+
+  .cue__mouse {
+    display: inline;
+  }
+}
+
+/* ---------------------------------------------------------------- shooting data panel */
+
+/* On a phone the panel is a sheet of constant height: it never grows or shrinks from one photograph to the next,
+   so the photograph above it keeps its place. A longer text scrolls inside it. */
+.panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(28rem, 60%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem calc(var(--gutter) + var(--safe-r)) calc(1rem + var(--safe-b)) calc(var(--gutter) + var(--safe-l));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  animation: panel-in 0.34s var(--ease) both;
+}
+
+@keyframes panel-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* When the panel holds more than it shows, its foot fades: the sign that it scrolls. */
+.panel::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 4.5rem;
+  margin-top: -4.5rem;
+  background: linear-gradient(to bottom, transparent, var(--surface) 80%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s linear;
+}
+
+.panel.has-more::after {
+  opacity: 1;
+}
+
+.finder.has-panel .plate,
+.finder.has-panel .readout,
+.finder.has-panel .keys {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.panel__file {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The one place where a long title is read in full: it wraps. */
+.panel__title {
+  font: 300 1.375rem/1.2 var(--font-display);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.panel__where {
+  margin-top: 0.125rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* The words of the photographer about the photograph, when there are any. */
+.panel__caption {
+  margin-top: 0.625rem;
+  max-width: 34rem;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+/* Four values on one line where they fit; on a narrower panel the last ones go to a second line. */
+.panel__grid {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
 }
-.footer-nav {
+
+.panel__grid div {
   display: flex;
-  gap: 0.5rem;
+  flex-direction: column-reverse;
+}
+
+.panel__grid dt {
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+
+.panel__grid dd {
+  font: 500 1.0625rem/1.3 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.panel__gear {
+  margin-top: 0.625rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* Side by side where each drawing and its caption have room, one under the other on a very narrow panel. */
+.optics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.optics__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.optics__svg {
+  flex: none;
+  width: 3.5rem;
+  height: 2.0625rem;
+}
+
+.optics__line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.optics__fill {
+  fill: var(--accent);
+  fill: color-mix(in srgb, var(--accent) 80%, transparent);
+  transition: r 0.4s var(--ease);
+}
+
+.optics figcaption {
+  font-size: 0.6875rem;
+  line-height: 1.4;
   color: var(--muted);
 }
-.footer-nav a {
-  text-decoration: none;
+
+.optics figcaption b {
+  display: block;
+  color: var(--fg);
+  font: 500 0.9375rem/1.3 var(--font-display);
+}
+
+.histo {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.histo__canvas {
+  display: block;
+  width: 100%;
+  height: 3rem;
+}
+
+.histo figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+
+.histo figcaption span:nth-child(2) {
+  text-align: center;
+}
+
+.panel__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin-top: 0.25rem;
+}
+
+/* ---------------------------------------------------------------- contact sheet */
+
+.sheet {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  padding: var(--safe-t) calc(var(--gutter) + var(--safe-r)) calc(2rem + var(--safe-b)) calc(var(--gutter) + var(--safe-l));
+  background: var(--bg);
   color: var(--fg);
 }
-.footer-nav a:hover {
+
+/* With the light table open the page behind it is light too: the edge a phone shows when the sheet is pulled past
+   its end, and the browser's own bar (set by the script), do not stay dark around it. */
+html.is-table,
+html.is-table body {
+  background: #f3f0e7;
+}
+
+/* The day theme of the site becomes a light table for the contact sheet. The finder stays a dark room at any hour. */
+html:not(.dark) .sheet {
+  --bg: #f3f0e7;
+  --surface: #fbfaf5;
+  --fg: #0b0b0b;
+  --muted: #4f534d;
+  --line: #0b0b0b;
+  --accent: #0b7a3d;
+  --on-accent: #f3f0e7;
+}
+
+.sheet__top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: var(--bar);
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 0 var(--gutter);
+  background: var(--bg);
+}
+
+.sheet__theme {
+  margin-left: auto;
+}
+
+.sheet__intro {
+  padding: 1.5rem 0 1rem;
+}
+
+.sheet__heading {
+  font: 300 clamp(3rem, min(15vw, 24vh), 6.5rem) / 0.92 var(--font-display);
+  letter-spacing: -0.045em;
+}
+
+.sheet__stats {
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  max-width: 34rem;
+}
+
+.tags {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 0.25rem var(--gutter) 0.75rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tags::-webkit-scrollbar {
+  display: none;
+}
+
+.tag {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  background: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tag small {
+  margin-left: 0.375rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.tag[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tag[aria-pressed='true'] small {
+  color: inherit;
+}
+
+/* Rows of whole frames, never cropped: widths follow each photograph's proportions. */
+.strip {
+  --row: 6.75rem;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem 0.25rem;
+  margin-top: 0.75rem;
+}
+
+.strip::after {
+  content: '';
+  flex: 1000 1 0;
+}
+
+.cell {
+  flex: var(--ar) 1 calc(var(--row) * var(--ar));
+  min-width: 0;
+}
+
+.cell button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: zoom-in;
+}
+
+.cell img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--ar);
+  object-fit: cover;
+  background-color: var(--surface);
+  background-size: cover;
+  transition: opacity 0.3s linear;
+}
+
+.cell__n {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The frame in view carries the brackets of the finder. Not a ring: a ring is what the keyboard's focus looks like. */
+.cell.is-current button::after {
+  content: '';
+  position: absolute;
+  inset: -0.1875rem -0.1875rem 0.75rem;
+  background:
+    linear-gradient(var(--accent), var(--accent)) left top / 0.75rem 2px,
+    linear-gradient(var(--accent), var(--accent)) left top / 2px 0.75rem,
+    linear-gradient(var(--accent), var(--accent)) right top / 0.75rem 2px,
+    linear-gradient(var(--accent), var(--accent)) right top / 2px 0.75rem,
+    linear-gradient(var(--accent), var(--accent)) left bottom / 0.75rem 2px,
+    linear-gradient(var(--accent), var(--accent)) left bottom / 2px 0.75rem,
+    linear-gradient(var(--accent), var(--accent)) right bottom / 0.75rem 2px,
+    linear-gradient(var(--accent), var(--accent)) right bottom / 2px 0.75rem;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* Under the ring of the keyboard's focus the brackets step aside: the green number still says "this one". */
+.cell.is-current button:focus-visible::after {
+  display: none;
+}
+
+.cell.is-current .cell__n {
   color: var(--accent);
 }
-.footer-bottom {
+
+/* Outside the theme in use: the frame goes dark and its number is put away, but it keeps its place and can still be chosen. */
+.cell.is-dim img {
+  opacity: 0.16;
+}
+
+.cell.is-dim .cell__n {
+  visibility: hidden;
+}
+
+.sheet.is-opening .cell button {
+  animation: cell-in 0.45s var(--ease) both;
+  animation-delay: calc(var(--d) * 14ms + 0.08s);
+}
+
+@keyframes cell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+html:not(.dark) .cell img {
+  box-shadow: 0 0 0 1px rgb(11 11 11 / 14%);
+}
+
+.sheet__foot {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem 2rem;
-  margin-top: 2rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--line-soft);
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 
-/* Lightbox: a native <dialog>, so focus trapping and Esc come from the browser.
-   It is a darkroom in both themes: a bright surround flattens a photograph. */
-.lightbox {
-  --bg: #060914;
-  --surface: #060914d6;
-  --surface-solid: #0b1022;
-  --fg: #e6fff6;
-  --muted: #9db4ad;
-  --line: #2e3470;
-  --line-soft: #2e347099;
-  --accent: #00ffa3;
-  --on-accent: #060914;
-  color-scheme: dark;
-  width: 100vw;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: var(--fg);
-  background: var(--bg);
-  overflow: hidden;
+.sheet__foot a {
+  display: inline-block;
+  padding: 0.875rem 0;
+  margin-right: 1.25rem;
 }
-.lightbox::backdrop {
-  background: #060914;
+
+/* The photograph travels between the contact sheet and the finder. */
+::view-transition-group(shot) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-/* Phones: photo on top, then title line, then the control bar under the thumb. */
-.lightbox[open] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto auto;
-  animation: lb-in 0.18s ease-out;
-}
-@keyframes lb-in {
-  from {
-    opacity: 0;
-  }
-}
-.lb-stage {
-  position: relative;
-  grid-row: 1;
-  grid-column: 1;
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  outline: none;
-  /* Dragging is handled in app.js (swipe, pull down to close); two fingers still zoom. */
-  touch-action: pinch-zoom;
-}
-.lb-figure {
-  display: grid;
-  place-items: center;
-  margin: 0;
-}
-/* Sized in app.js to the largest box of the photo's proportions that fits the stage;
-   its background is the blurred preview, shown until the real image has loaded. */
-.lb-figure picture {
-  position: relative;
-  display: block;
-  background-size: cover;
-  background-position: center;
-}
-.lb-figure img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+
+::view-transition-old(shot),
+::view-transition-new(shot) {
   height: 100%;
-  object-fit: contain;
-  opacity: 0;
-  transition: opacity 0.25s ease-out;
-}
-.lb-figure img.is-loaded {
-  opacity: 1;
-}
-.lb-loading {
-  position: absolute;
-  left: 1rem;
-  bottom: 0.75rem;
-  margin: 0;
-  color: var(--muted);
-}
-.lb-zone {
-  display: none;
-}
-/* Title and shooting data in one tap-able line; opens the full sheet. */
-.lb-peek {
-  grid-row: 2;
-  grid-column: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-  width: 100%;
-  min-width: 0;
-  padding: 0.75rem max(1rem, env(safe-area-inset-right)) 0.75rem max(1rem, env(safe-area-inset-left));
-  font: inherit;
-  text-align: left;
-  color: var(--fg);
-  background: var(--surface-solid);
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  cursor: pointer;
-}
-.lb-peek:focus-visible {
-  outline-offset: -2px;
-}
-.lb-peek-title {
-  max-width: 100%;
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.05rem;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lb-peek-meta {
-  max-width: 100%;
-  overflow: hidden;
-  /* Secondary to the title above it: the accent colour is kept for what can be acted on. */
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lb-peek-meta:empty {
-  display: none;
-}
-/* A small marker on the right says the line opens something. */
-.lb-peek {
-  position: relative;
-  padding-right: 3rem;
-}
-.lb-peek::after {
-  content: '+';
-  content: '+' / '';
-  position: absolute;
-  top: 50%;
-  right: max(1rem, env(safe-area-inset-right));
-  font-size: 1.25rem;
-  line-height: 1;
-  color: var(--accent);
-  transform: translateY(-50%);
-}
-.lightbox:not(.is-info-hidden) .lb-peek {
-  display: none;
-}
-.lb-bar {
-  grid-row: 3;
-  grid-column: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.5rem max(1rem, env(safe-area-inset-right)) calc(0.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  border-top: 1px solid var(--line);
-  background: var(--bg);
-}
-.lb-step {
-  /* Third level of controls: a bare glyph. The bordered buttons on the right carry more weight. */
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0 0 0.25rem;
-  font-family: var(--font-mono);
-  font-size: 1.75rem;
-  line-height: 1;
-  color: var(--fg);
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 0;
-  cursor: pointer;
-}
-.lb-step:hover {
-  color: var(--accent);
-  border-color: var(--line);
-}
-.lb-counter {
-  min-width: 4.4rem;
-  text-align: center;
-}
-.lb-keys {
-  display: none;
-}
-.lb-grow {
-  flex: 1;
-}
-.lb-bar .btn-term + .btn-term {
-  margin-left: 0.5rem;
-}
-/* The details open as a sheet over the lower part of the photo, which keeps its place and size. */
-.lb-panel {
-  grid-row: 1 / 3;
-  grid-column: 1;
-  align-self: end;
-  z-index: 2;
-  /* Tall enough to read, but never so tall that it covers a landscape (3:2) photo sitting above it. */
-  max-height: max(40dvh, calc(100dvh - 66.7vw - 4.5rem));
-  padding: 1rem max(1rem, env(safe-area-inset-right)) 1.5rem max(1rem, env(safe-area-inset-left));
-  overflow-y: auto;
-  border-top: 1px solid var(--line);
-  background: var(--surface-solid);
-}
-.lightbox.is-info-hidden .lb-panel {
-  display: none;
-}
-/* While the sheet is open the photo sits at the top of the stage, clear of it. */
-.lightbox:not(.is-info-hidden, .is-immersive) .lb-stage {
-  align-items: start;
-}
-/* A tap on the photo clears the stage of everything else. */
-.lightbox.is-immersive .lb-bar,
-.lightbox.is-immersive .lb-peek,
-.lightbox.is-immersive .lb-panel {
-  display: none;
-}
-.lb-file {
-  margin-bottom: 0.5rem;
-  overflow-wrap: anywhere;
-  color: var(--muted);
-}
-.lb-title {
-  font-size: 1.35rem;
-  overflow-wrap: anywhere;
-}
-.lb-caption {
-  overflow-wrap: anywhere;
-  margin-top: 0.5rem;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-.lb-caption:empty,
-.lb-tags:empty {
-  display: none;
-}
-.lb-meta {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-  margin: 1rem 0 0;
-  border-top: 1px solid var(--line-soft);
-  font-size: 0.85rem;
-}
-.lb-meta dt,
-.lb-meta dd {
-  margin: 0;
-  padding: 0.5rem 0;
-  border-bottom: 1px dotted var(--line-soft);
-}
-.lb-meta dt {
-  padding-top: 0.5rem;
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.lb-meta dd {
-  overflow-wrap: anywhere;
-}
-.lb-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-  margin: 1rem 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--accent);
+  object-fit: cover;
 }
 
-/* Phone held sideways: height is scarce, so the details go beside the photo and the title line goes. */
-@media (orientation: landscape) and (max-height: 32rem) {
-  .lightbox[open] {
-    grid-template-columns: minmax(0, 1fr) 18rem;
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-  .lightbox:is(.is-info-hidden, .is-immersive)[open] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lb-peek {
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.28s;
+}
+
+/* ---------------------------------------------------------------- phones */
+
+/* The top bars are short on a phone: the word "fotografia" gives way when something more useful needs the room. */
+@media (max-width: 29.99rem) {
+  .sheet__top .crumb,
+  .hud.has-filter .crumb {
     display: none;
   }
-  .lightbox:not(.is-info-hidden, .is-immersive) .lb-stage {
-    align-items: center;
+}
+
+/* ---------------------------------------------------------------- narrow phones */
+
+@media (max-width: 22.99rem) {
+  :root {
+    --gutter: 1.25rem;
   }
-  .lb-bar {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    padding-block: 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+
+  .readout {
+    gap: 0 0.75rem;
+    font-size: 0.8125rem;
   }
-  .lb-panel {
-    grid-row: 1;
-    grid-column: 2;
-    align-self: stretch;
-    max-height: none;
-    border-top: 0;
-    border-left: 1px solid var(--line);
+
+  .crumb {
+    display: none;
   }
 }
 
-/* Large screens: bar on top, photo with some air around it, details in a side column. */
-@media (min-width: 60rem) {
-  .lightbox[open] {
-    grid-template-columns: minmax(0, 1fr) 22rem;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+/* ---------------------------------------------------------------- short phones */
+
+@media (max-height: 41rem) and (orientation: portrait) {
+  :root {
+    --foot: 10rem;
   }
-  .lightbox:is(.is-info-hidden, .is-immersive)[open] {
-    grid-template-columns: minmax(0, 1fr);
+
+  .plate,
+  .hint {
+    bottom: calc(6.125rem + var(--safe-b));
   }
-  .lb-bar {
-    grid-row: 1;
-    grid-column: 1 / -1;
-    padding-block: 0.5rem;
-    border-top: 0;
-    border-bottom: 1px solid var(--line);
+
+  .plate__title,
+  .plate__title[data-fit='m'] {
+    font-size: 1.375rem;
   }
-  .lb-stage,
-  .lightbox:not(.is-info-hidden, .is-immersive) .lb-stage {
-    grid-row: 2;
-    align-items: center;
-    padding: 1.5rem;
+
+  .plate__title[data-fit='s'] {
+    font-size: 1.25rem;
   }
-  .lb-peek {
-    grid-row: 3;
-    padding-inline: 1.5rem;
+
+  .plate__meta {
+    font-size: 0.75rem;
   }
-  .lb-panel {
-    grid-row: 2 / 4;
-    grid-column: 2;
-    align-self: stretch;
-    max-height: none;
-    padding: 1.5rem;
-    border-top: 0;
-    border-left: 1px solid var(--line);
-  }
-  .lb-step {
-    width: 2.5rem;
-    height: 2.5rem;
+
+  .readout {
+    bottom: calc(3.125rem + var(--safe-b));
+    padding-top: 0.5rem;
   }
 }
 
-/* Mouse users also get the whole left and right edge of the photo as previous/next. */
-@media (hover: hover) and (pointer: fine) {
-  .lb-zone {
-    position: absolute;
+/* ---------------------------------------------------------------- phone on its side */
+
+@media (orientation: landscape) and (max-height: 33.99rem) {
+  :root {
+    --bar: 0.25rem;
+    /* Beside the photograph stand the title on one side and the keys on the other: 9.75rem is enough for the
+       Italian keys, and the script reports their real width (--keys-w) for a language with longer words. */
+    --gutter: max(9.75rem, calc(var(--keys-w, 0px) + 3rem));
+    --foot: 0.75rem;
+  }
+
+  .hud__top {
+    top: calc(var(--safe-t) + 0.25rem);
+    left: calc(0.875rem + var(--safe-l));
+    right: calc(2.25rem + var(--safe-r));
+    height: 2.75rem;
+  }
+
+  .crumb {
+    display: none;
+  }
+
+  .plate {
+    left: calc(0.875rem + var(--safe-l));
+    right: auto;
+    bottom: calc(0.75rem + var(--safe-b));
+    width: 8rem;
+  }
+
+  .plate__title,
+  .plate__title[data-fit='m'],
+  .plate__title[data-fit='s'] {
+    font-size: 1.125rem;
+    line-height: 1.15;
+  }
+
+  .plate__title > *,
+  .plate__meta,
+  .plate__meta > * {
+    white-space: normal;
+  }
+
+  .plate__meta {
+    margin-top: 0.25rem;
+    font-size: 0.6875rem;
+  }
+
+  .readout {
+    left: auto;
+    right: calc(2.25rem + var(--safe-r));
+    bottom: calc(0.75rem + var(--safe-b));
+    flex-direction: column;
+    align-items: flex-end;
+    padding-top: 0;
+    border-top: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  /* "senza dati di scatto" is longer than the column beside the photograph: let it wrap. */
+  .readout.is-empty {
+    width: 6.5rem;
+    white-space: normal;
+    text-align: right;
+  }
+
+  .keys {
+    --pull: 0;
+
+    left: auto;
+    right: calc(2.25rem + var(--safe-r));
+    top: calc(var(--safe-t) + 3rem);
+    bottom: auto;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .hint {
+    display: none;
+  }
+
+  /* Beside the photograph, not under it: there is no height to spare. The wide gutter of this layout is for
+     the finder, so the panel sets its own padding. */
+  .panel {
+    left: auto;
     top: 0;
-    bottom: 0;
-    display: flex;
-    align-items: center;
-    width: 18%;
-    min-width: 4rem;
-    padding: 0 1rem;
-    font-family: var(--font-mono);
-    font-size: 2rem;
-    line-height: 1;
-    color: #e6fff6;
-    background: none;
-    border: 0;
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 0.15s ease-out;
+    width: min(22rem, 50%);
+    height: auto;
+    padding: calc(0.25rem + var(--safe-t)) calc(1rem + var(--safe-r)) calc(0.75rem + var(--safe-b)) 1rem;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    animation-name: panel-side;
   }
-  .lb-zone span {
-    display: grid;
-    place-items: center;
-    width: 2.75rem;
-    height: 4rem;
-    padding-bottom: 0.25rem;
-    background: #060914b3;
-    border: 1px solid #2e3470;
+
+  .finder.has-panel .frame__stage {
+    right: calc(min(22rem, 50%) + 1rem);
+    left: calc(1rem + var(--safe-l));
   }
-  .lb-zone-prev {
-    left: 0;
-    justify-content: flex-start;
+
+  .finder.has-panel .scale,
+  .finder.has-panel .hud__top {
+    visibility: hidden;
   }
-  .lb-zone-next {
-    right: 0;
-    justify-content: flex-end;
-  }
-  .lb-zone:hover {
-    opacity: 1;
-  }
-  .lb-zone[hidden] {
-    display: none;
-  }
-  .lb-keys {
-    display: inline;
-    margin-left: 0.75rem;
+
+  /* The thin bar and wide gutters above are the finder's. The contact sheet is a page of its own and keeps the
+     measures it has on an upright phone. */
+  .sheet {
+    --bar: 3.25rem;
+    --gutter: 1.375rem;
   }
 }
 
-/* Very narrow phones: the theme button keeps its icon and drops the word. */
-@media (max-width: 26rem) {
-  .actions [data-theme-label] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+@keyframes panel-side {
+  from {
+    transform: translateX(100%);
   }
 }
+
+/* ---------------------------------------------------------------- desktop */
+
+@media (min-width: 60rem) and (min-height: 34rem) {
+  :root {
+    --bar: 4.5rem;
+    --gutter: 5rem;
+    --foot: 9rem;
+    --panel: 26rem;
+  }
+
+  body {
+    font-size: 0.9375rem;
+  }
+
+  /* A portrait photograph leaves room at its sides: title and data stand beside it and it can use the full height.
+     When the window is too narrow for that, the script marks the finder "is-narrow" and everything goes under the photo. */
+  .finder:not(.is-narrow) .frame--tall .frame__stage {
+    bottom: 2.25rem;
+  }
+
+  .hud__top {
+    left: 2.25rem;
+    right: 5rem;
+    gap: 0.75rem;
+  }
+
+  .logo {
+    font-size: 1.625rem;
+  }
+
+  .crumb {
+    font-size: 0.9375rem;
+  }
+
+  .counter {
+    font-size: 2.5rem;
+  }
+
+  .counter__of,
+  .counter__total {
+    font-size: 0.875rem;
+  }
+
+  .keys {
+    --pull: 0;
+
+    top: 0;
+    bottom: auto;
+    left: auto;
+    right: 14rem;
+    height: var(--bar);
+    gap: 1.75rem;
+  }
+
+  .key {
+    font-size: 0.9375rem;
+  }
+
+  .hint {
+    right: auto;
+    left: 50%;
+    bottom: 0.5rem;
+    transform: translateX(-50%);
+  }
+
+  .plate {
+    left: 2.25rem;
+    right: auto;
+    bottom: 2.25rem;
+    width: var(--side, 24rem);
+    max-width: 34rem;
+  }
+
+  /* The size comes from the script: the longest word of the title must fit beside the photograph. */
+  .plate__title,
+  .plate__title[data-fit='m'],
+  .plate__title[data-fit='s'] {
+    font-size: var(--title-size, 3rem);
+    line-height: 1.02;
+    letter-spacing: -0.04em;
+  }
+
+  .plate__title > * {
+    white-space: normal;
+    overflow: visible;
+    text-wrap: balance;
+    padding-bottom: 0.14em;
+  }
+
+  .plate__meta {
+    margin-top: 0.75rem;
+    font-size: 0.9375rem;
+    white-space: normal;
+  }
+
+  .readout {
+    left: auto;
+    right: 5rem;
+    bottom: 2.25rem;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.375rem;
+    padding-top: 0.875rem;
+    font-size: 1.0625rem;
+  }
+
+  /* A landscape photograph takes the width: title and data share one line under it. */
+  .hud[data-shape='wide'] .plate {
+    width: auto;
+    max-width: 54vw;
+  }
+
+  .hud[data-shape='wide'] .plate__title > * {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hud[data-shape='wide'] .plate__meta {
+    margin-top: 0.375rem;
+    white-space: nowrap;
+  }
+
+  .hud[data-shape='wide'] .readout {
+    flex-direction: row;
+    gap: 0 1.75rem;
+    bottom: 2.5rem;
+  }
+
+  .scale {
+    right: 0;
+    width: 4rem;
+    bottom: 2.25rem;
+  }
+
+  .scale__ticks {
+    inset: 0.5rem 0;
+  }
+
+  .scale__ticks i {
+    right: 1.5rem;
+    width: 0.5rem;
+  }
+
+  .scale__ticks i.is-major {
+    width: 0.875rem;
+  }
+
+  .scale__ticks i.is-major::after {
+    content: attr(data-n);
+    position: absolute;
+    right: 1.25rem;
+    top: -0.5em;
+    color: var(--muted);
+    font: 400 0.6875rem/1 var(--font-mono);
+  }
+
+  .scale__mark {
+    right: 1.5rem;
+    width: 1.25rem;
+  }
+
+  .finder.is-scrubbing .scale__mark {
+    width: 2rem;
+  }
+
+  .panel {
+    top: var(--bar);
+    left: auto;
+    width: var(--panel);
+    height: auto;
+    padding: 0.5rem 2.25rem 2.25rem;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    animation-name: panel-side;
+  }
+
+  .panel__file {
+    font-size: 0.75rem;
+  }
+
+  .panel__title {
+    margin-top: 0.75rem;
+    font-size: 2.5rem;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+  }
+
+  .panel__where {
+    margin-top: 0.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .panel__grid {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+  }
+
+  .panel__grid dt {
+    font-size: 0.8125rem;
+  }
+
+  .panel__grid dd {
+    font-size: 1.375rem;
+  }
+
+  .panel__gear {
+    margin-top: 1.25rem;
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+
+  .optics,
+  .histo {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+  }
+
+  .optics {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .optics__item {
+    gap: 1.25rem;
+  }
+
+  .optics__svg {
+    width: 5.5rem;
+    height: 3.25rem;
+  }
+
+  .optics figcaption {
+    font-size: 0.8125rem;
+  }
+
+  .optics figcaption b {
+    font-size: 1.125rem;
+  }
+
+  .histo__canvas {
+    height: 5rem;
+  }
+
+  .histo figcaption {
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+  }
+
+  .panel__tags {
+    margin-top: 0.5rem;
+  }
+
+  .finder.has-panel .frame__stage {
+    right: calc(var(--panel) + 5rem);
+  }
+
+  .finder.has-panel .scale {
+    right: var(--panel);
+  }
+
+  /* A laptop window is short: the panel tightens so that the themes at its foot stay in sight. */
+  @media (max-height: 52rem) {
+    .panel {
+      padding-bottom: 1rem;
+    }
+
+    .panel__title {
+      margin-top: 0.375rem;
+      font-size: 2rem;
+    }
+
+    .panel__where {
+      margin-top: 0.5rem;
+    }
+
+    .panel__grid,
+    .optics,
+    .histo {
+      margin-top: 1rem;
+      padding-top: 1rem;
+    }
+
+    .panel__gear {
+      margin-top: 0.875rem;
+    }
+
+    .optics {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .optics__item {
+      gap: 0.75rem;
+    }
+
+    .optics__svg {
+      width: 3.5rem;
+      height: 2.0625rem;
+    }
+
+    .optics figcaption {
+      font-size: 0.75rem;
+    }
+
+    .optics figcaption b {
+      font-size: 1rem;
+    }
+
+    .histo__canvas {
+      height: 4rem;
+    }
+  }
+
+  .finder.has-panel .keys {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* In a corner, where a portrait photograph leaves the screen free. */
+  .cue {
+    left: 2.25rem;
+    bottom: 2.25rem;
+    transform: none;
+  }
+
+  .sheet {
+    padding-left: 5rem;
+    padding-right: 5rem;
+  }
+
+  .sheet__top,
+  .tags {
+    margin: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .sheet__intro {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 1rem 0 1.5rem;
+  }
+
+  .sheet__heading {
+    font-size: clamp(5rem, 9vw, 9rem);
+  }
+
+  .sheet__stats {
+    text-align: right;
+    font-size: 0.9375rem;
+  }
+
+  .tags {
+    flex-wrap: wrap;
+  }
+
+  .strip {
+    --row: 8.5rem;
+
+    gap: 1.25rem 0.375rem;
+  }
+
+  .cell__n {
+    font-size: 0.75rem;
+  }
+}
+
+/* ---------------------------------------------------------------- reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
-  .caret,
-  .grid.is-fresh .tile,
-  .lightbox[open] {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    /* None at all, not a very short one: a short one would give a transition to every property of every element,
+       and a size the script reads right after a change would still be the old one. */
+    transition: none !important;
   }
-  .tile img,
-  .tile-caption,
-  .lb-figure img,
-  .lb-zone {
-    transition: none;
-  }
-  .tile a:hover img {
+
+  .photo img {
     transform: none;
+  }
+
+  .hint::after {
+    animation: none;
   }
 }
