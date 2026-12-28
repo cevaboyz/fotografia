@@ -2,19 +2,31 @@
 
 ## Aggiungere dal sito di GitHub
 
-Si fa dal **repository di arrivo**, che è privato: trascini lì l'originale, scrivi quattro righe (titolo,
-descrizione, luogo, temi) nel riquadro sotto il file e premi «Commit changes». Il resto è automatico:
+Si fa dal **repository di arrivo**, che è privato: trascini lì l'originale, scrivi quattro righe (titolo, descrizione,
+luogo, temi) nel riquadro sotto il file e premi «Commit changes». Il resto è automatico:
 
-1. l'originale viene ridotto a 3000 px e ripulito da GPS, numeri di serie e altri metadati; i dati di scatto
-   passano nel file `.yml`;
+1. l'originale viene ridotto a 3000 px e ripulito da GPS, numeri di serie e altri metadati; i dati di scatto passano nel
+   file `.yml`;
 2. la foto entra in `photos/` con un nome ricavato dal titolo e parte la pubblicazione;
-3. quando è online arriva un avviso con il link, e l'originale resta archiviato nel repository privato.
+3. quando è online arriva un avviso con il link e i testi pubblicati, e l'originale resta archiviato nel repository
+   privato.
 
-Ogni foto fa per sé: se a una manca qualcosa aspetta, con una segnalazione che dice cosa scrivere, e le altre vanno
-avanti. Le istruzioni complete sono nella pagina di quel repository (la copia è in [arrivo/README.md](../arrivo/README.md)),
-la configurazione iniziale in [SETUP.md](SETUP.md#7-repository-di-arrivo).
+Ogni foto fa per sé: se a una manca qualcosa, o c'è una riga che non si capisce, aspetta con una segnalazione che dice
+cosa correggere, e le altre vanno avanti. Le istruzioni complete sono nella pagina di quel repository (qui c'è
+[la copia](../arrivo/README.md)), la configurazione iniziale in [SETUP.md](SETUP.md#7-repository-di-arrivo).
 
-Non caricare mai un originale direttamente in questo repository: è pubblico, e ciò che entra nella cronologia ci resta.
+### Se un originale è finito qui per sbaglio
+
+Questo repository è pubblico e il suo indirizzo somiglia a quello di arrivo: può succedere. Il sito non cambia, perché il
+controllo rifiuta il file, ma l'originale è già nella cronologia, con la posizione e i numeri di serie, e
+**cancellarlo non basta**.
+
+1. Rendi subito privato questo repository: **Settings → General → Danger Zone → Change repository visibility**. Con il
+   piano gratuito la galleria resta senza foto finché non torna pubblico.
+2. Fai riscrivere la cronologia senza quel file, con `git filter-repo`, e chiedi al supporto di GitHub di cancellare le
+   copie rimaste: [la guida ufficiale](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
+   dice come.
+3. Rendilo di nuovo pubblico, riattiva **Settings → Pages → Source: GitHub Actions** e lancia **Deploy**.
 
 ## Aggiungere dal computer, con il terminale
 
@@ -79,17 +91,21 @@ Non caricare mai un originale direttamente in questo repository: è pubblico, e 
 
 ## Modificare
 
-- **Testi o dati di scatto**: apri `photos/<nome>.yml` sul sito di GitHub, premi la matita, correggi e fai commit
-  (oppure modifica il file sul computer, commit e push). Il nome è quello che si legge nell'indirizzo della foto,
-  dopo `#foto=`.
-- **Sostituire l'immagine** mantenendo i testi: dal repository di arrivo con la riga `sostituisce: nome-esistente`,
-  oppure con `npm run ingest -- nuovo-file.jpg --slug nome-esistente --force`.
+- **Testi o dati di scatto**: il link **Correggi i testi** è nell'avviso di ogni foto. In alternativa apri
+  `photos/<nome>.yml` sul sito di GitHub, premi la matita, correggi e fai commit (oppure modifica il file sul computer,
+  commit e push). Il nome è quello che si legge nell'indirizzo della foto, dopo `#foto=`.
+- **Sostituire l'immagine** mantenendo i testi: dal repository di arrivo con la riga `sostituisce:` e il titolo della
+  foto, oppure con `npm run ingest -- nuovo-file.jpg --slug nome-esistente --force`.
 
 ## Togliere
 
-Cancella i due file (`.jpg` e `.yml`), commit e push. La foto sparisce dal sito al deploy successivo.
+- **Dal sito, con una sola modifica**: apri `photos/<nome>.yml`, premi la matita, aggiungi la riga `hidden: true` e fai
+  commit. Per rimetterla togli la riga. Il file resta qui, dove chi apre il repository può vederlo.
+- **Anche da qui**: cancella `photos/<nome>.jpg` e `photos/<nome>.yml`. Dal sito di GitHub si cancella un file alla volta
+  (apri il file, **…**, **Delete file**): dopo il primo la pubblicazione fallisce e il sito resta com'era, dopo il
+  secondo va a posto da sola.
 
-Attenzione: resta nella **cronologia git** del repo, che è pubblico. Per toglierla anche da lì
+Attenzione: la foto resta nella **cronologia git** del repo, che è pubblico. Per toglierla anche da lì
 bisogna riscrivere la cronologia (ad esempio con `git filter-repo`) e forzare il push. È il motivo
 per cui nel repo entrano solo versioni ridotte e già ripulite.
 

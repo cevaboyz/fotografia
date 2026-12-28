@@ -32,6 +32,15 @@ function encoder(pipeline, format, images) {
     : pipeline.webp({ quality: images.webpQuality, effort: 5 });
 }
 
+/** What tells one version of a photograph from another in the names of its files: the source bytes and how they are encoded. */
+export function mediaHash(source, images) {
+  return createHash('sha256')
+    .update(source)
+    .update(JSON.stringify([PIPELINE_VERSION, images.avifQuality, images.webpQuality]))
+    .digest('hex')
+    .slice(0, 10);
+}
+
 /**
  * Generates every derivative of one photo into `outDir/<id>/`.
  * File names carry a hash of the source bytes and encoder settings: a replaced or
@@ -41,11 +50,7 @@ function encoder(pipeline, format, images) {
 export async function buildDerivatives(photo, config, outDir, cacheDir) {
   const source = await readFile(photo.filePath);
   const { images } = config;
-  const hash = createHash('sha256')
-    .update(source)
-    .update(JSON.stringify([PIPELINE_VERSION, images.avifQuality, images.webpQuality]))
-    .digest('hex')
-    .slice(0, 10);
+  const hash = mediaHash(source, images);
   const photoDir = path.join(outDir, photo.id);
   await mkdir(photoDir, { recursive: true });
   await mkdir(cacheDir, { recursive: true });

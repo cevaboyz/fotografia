@@ -5,6 +5,7 @@ name: Pubblica le foto
 on:
   push:
     branches: [main]
+  # By hand, from Actions: it tries the key, and takes care of what waits.
   workflow_dispatch:
 
 permissions: {}
@@ -14,23 +15,35 @@ concurrency:
   group: pubblica
   cancel-in-progress: false
 
+env:
+  GALLERIA: cevaboyz/fotografia
+
 jobs:
-  pubblica:
+  # Reads the photographs, with code that comes from packages. So it holds no key, and a token that can only read.
+  prepara:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
-      contents: write # files the originals away, comments on the commit
-      issues: write # says what a photograph lacks
-    env:
-      GALLERIA: cevaboyz/fotografia
+      contents: read
+    outputs:
+      nuove: ${{ steps.prepara.outputs.nuove }}
+      pronte: ${{ steps.prepara.outputs.pronte }}
     steps:
-      # Everything but the contents of the originals already filed: they would be downloaded again every time.
+      # The originals hold positions and serial numbers: if anybody can see them, better to stop and say so.
+      - name: Controlla che questo repository sia privato
+        if: ${{ !github.event.repository.private }}
+        run: |
+          echo "::error title=Repository pubblico::Chiunque può vedere gli originali: rendilo privato da Settings, General, Change visibility."
+          exit 1
+
+      # main as it is now, not as it was when the photograph arrived: another run may have filed something away since.
+      # Everything but the contents of the originals already filed, which would be downloaded again every time.
       - name: Prende le foto in arrivo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           path: arrivo
           fetch-depth: 0
-          filter: blob:none
           sparse-checkout: |
             /*
             !/pubblicate/
@@ -55,28 +68,79 @@ jobs:
       - run: npm ci --ignore-scripts --omit=dev
         working-directory: galleria
 
-      # Reads the photographs with code that comes from packages: no key and no token here.
       - name: Prepara le foto
         id: prepara
         run: node galleria/scripts/arrivo.js --inbox arrivo --out "$RUNNER_TEMP/esito"
 
-      # The only step with the key of the gallery: nothing but git and ssh.
+      - name: Le passa alla consegna
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: esito
+          path: ${{ runner.temp }}/esito
+          if-no-files-found: error
+          retention-days: 1
+
+  # Sends, files away and tells. On a machine of its own, where nothing that comes from packages has run: the key of the
+  # gallery is seen by one step, which uses git and ssh.
+  consegna:
+    needs: prepara
+    if: ${{ !cancelled() }} # also when the preparation has failed: somebody must say so
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write # files the originals away, comments on the commit
+      issues: write # says what a photograph lacks
+    steps:
+      - name: Prende la galleria
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.GALLERIA }}
+          ref: main
+          path: galleria
+          persist-credentials: false
+
+      - name: Prende le foto preparate
+        if: needs.prepara.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: esito
+          path: ${{ runner.temp }}/esito
+
+      # Started by hand it runs in any case: with nothing to send, it tries the key.
       - name: Le manda alla galleria
-        id: spedisci
-        if: steps.prepara.outputs.nuove != '0'
+        if: needs.prepara.result == 'success' && (needs.prepara.outputs.nuove != '0' || github.event_name == 'workflow_dispatch')
         run: bash galleria/scripts/arrivo-spedisci.sh galleria "$RUNNER_TEMP/esito"
         env:
           CHIAVE_GALLERIA: ${{ secrets.CHIAVE_GALLERIA }}
 
+      - name: Prende le foto in arrivo
+        if: needs.prepara.result == 'success' && needs.prepara.outputs.pronte != '0'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: arrivo
+          sparse-checkout: |
+            /*
+            !/pubblicate/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Archivia gli originali
-        if: steps.prepara.outputs.pronte != '0' && steps.spedisci.outcome != 'failure'
+        if: needs.prepara.result == 'success' && needs.prepara.outputs.pronte != '0'
         run: bash galleria/scripts/arrivo-archivia.sh arrivo "$RUNNER_TEMP/esito"
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
-      # Waits for the photographs to be online, then says so. It also says what went wrong, so it always runs.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ !cancelled() }}
+        with:
+          node-version-file: galleria/.nvmrc
+          package-manager-cache: false
+
+      # Waits for the photographs to be online, then says so. It also says what went wrong, so it runs in any case.
       - name: Avvisa
-        if: always() && steps.prepara.outcome != 'skipped'
+        if: ${{ !cancelled() }}
         run: node galleria/scripts/arrivo-avvisi.js "$RUNNER_TEMP/esito"
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PRIVATO: ${{ github.event.repository.private }}

@@ -1,12 +1,13 @@
 # Foto in arrivo
 
-Lascia qui le foto: vengono ripulite, vanno nella [galleria](https://www.andreacastagna.info/fotografia/) e
-l'originale resta in questo repository, che è privato.
+Lascia qui le foto: vengono ripulite, vanno nella [galleria](https://www.andreacastagna.info/fotografia/) e l'originale
+resta in questo repository, che è privato.
 
 ## Caricare una foto
 
-1. Apri **[Carica una foto](../../upload/main)** e trascina il file: un JPEG a piena risoluzione con i suoi
-   metadati (servono per i dati di scatto), fino a 25 MB.
+1. Apri **[Carica una foto](../../upload/main)** e trascina il file: un JPEG a piena risoluzione con i suoi metadati
+   (servono per i dati di scatto), fino a 25 MB. Se pesa di più esportalo con qualità 90: nella galleria va comunque a
+   3000 px.
 2. Nel riquadro grande sotto il file scrivi queste righe:
 
    ```text
@@ -18,20 +19,26 @@ l'originale resta in questo repository, che è privato.
 
 3. Premi **Commit changes**.
 
-Dopo una decina di minuti la foto è online e ricevi un avviso da GitHub con il link.
+Di solito in una decina di minuti la foto è online, e GitHub ti manda un avviso con il link e i testi pubblicati.
 
-- **descrizione**: una frase che dice cosa si vede, per chi non può vedere la foto. È obbligatoria, come il titolo.
+- **titolo** e **descrizione** sono obbligatori. La descrizione è una frase che dice cosa si vede, per chi non può
+  vedere la foto.
 - **luogo**: tienilo generico (una valle, una città), perché la galleria è pubblica.
-- **temi**: separati da virgole. Quelli che ci sono già li vedi nei provini della galleria; un tema nuovo si aggiunge
-  da solo ai filtri.
+- **temi**: separati da virgole. Quelli che ci sono già li vedi nei provini della galleria; un tema nuovo si aggiunge da
+  solo ai filtri.
+- **#** all'inizio di una riga: è un appunto per te e resta qui. Tutto il resto diventa pubblico.
 
 Il nome del file non conta: l'indirizzo della foto nasce dal titolo.
 
 ## Più foto insieme
 
-Trascinale tutte e scrivi sopra le righe di ognuna il nome del suo file:
+Trascinale tutte e scrivi sopra le righe di ognuna il nome del suo file. Luogo e temi uguali per tutte si scrivono una
+volta sola, in cima:
 
 ```text
+luogo: Alta Val Brembana
+temi: montagna
+
 DSCF1234.jpg
 titolo: Lago Nero all'alba
 descrizione: Lago alpino con il riflesso delle cime illuminate dal primo sole
@@ -43,44 +50,47 @@ descrizione: Due cavalli in controluce brucano sulla linea dell'orizzonte
 
 ## Se manca qualcosa
 
-La foto aspetta, le altre vanno avanti e la galleria resta com'era. In [Issues](../../issues) trovi una segnalazione che
-dice cosa manca, con il link **Completa qui**: apre una pagina con le righe già pronte da riempire. Quando la foto è
-online la segnalazione si chiude da sola.
+Se manca una riga, o ce n'è una che non si capisce, la foto aspetta: non viene pubblicato nulla a caso. Le altre vanno
+avanti e la galleria resta com'era. Ricevi una segnalazione (le trovi tutte in [Issues](../../issues)) che dice cosa non
+va, con il link **Completa qui**: apre una pagina con le righe già pronte da correggere. Quando la foto è online la
+segnalazione si chiude da sola.
 
 ## Righe facoltative
 
-| Riga                                     | A cosa serve                                                             |
-| ---------------------------------------- | ------------------------------------------------------------------------ |
-| `titolo inglese:` `descrizione inglese:` | Per la pagina inglese. Se mancano mostra l'italiano                      |
-| `didascalia:` `didascalia inglese:`      | Un testo più lungo, nel pannello dei dati                                |
-| `in evidenza: sì`                        | In testa alla galleria                                                   |
-| `pellicola: Classic Chrome`              | La simulazione pellicola, che il file non dice                           |
-| `data: 12/10/2026 07:41`                 | Solo se il file non ha la data di scatto, o ne ha una sbagliata          |
-| `sostituisce: lago-nero-all-alba`        | Prende il posto di una foto già online. I testi che non riscrivi restano |
-| `nascosta: sì`                           | Entra nella galleria senza comparire sul sito                            |
+| Riga                                     | A cosa serve                                                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `titolo inglese:` `descrizione inglese:` | Per la pagina inglese. Se mancano mostra l'italiano                                                        |
+| `didascalia:` `didascalia inglese:`      | Un testo più lungo, nel pannello dei dati                                                                  |
+| `in evidenza: sì`                        | In testa alla galleria                                                                                     |
+| `pellicola: Classic Chrome`              | La simulazione pellicola, che il file non dice                                                             |
+| `data: 12/10/2026 07:41`                 | Solo se il file non ha la data di scatto, o ne ha una sbagliata                                            |
+| `sostituisce: Lago Nero all'alba`        | Prende il posto di una foto già online, quella con questo titolo. I testi che non riscrivi restano         |
+| `nascosta: sì`                           | Per ora resta qui e non la vede nessuno. Quando vuoi pubblicarla, dalla segnalazione scrivi `nascosta: no` |
+
+## Cambiare i testi di una foto già online, o toglierla
+
+Si fa nella galleria: nell'avviso di ogni foto c'è il link **Correggi i testi**, e
+[qui](https://github.com/cevaboyz/fotografia/blob/main/docs/AGGIUNGERE-FOTO.md#modificare) c'è come fare il resto.
 
 ## Dove finiscono gli originali
 
 In [`pubblicate/`](pubblicate), con il nome che la foto ha nella galleria. Nella galleria pubblica va solo una versione
 ridotta a 3000 px, senza GPS, numeri di serie e altri metadati.
 
-Per cambiare i testi di una foto già online, o per toglierla, si lavora nella galleria:
-[le istruzioni sono qui](https://github.com/cevaboyz/fotografia/blob/main/docs/AGGIUNGERE-FOTO.md#modificare).
-
 ## Una volta sola
 
 Questo repository ha bisogno di una chiave per scrivere nella galleria. Dal Terminale del Mac:
 
-1. Crea la chiave (due file sulla Scrivania):
+1. Crea la chiave, in una cartella temporanea:
 
    ```bash
-   ssh-keygen -t ed25519 -N "" -C "arrivo foto" -f ~/Desktop/chiave-galleria
+   ssh-keygen -t ed25519 -N "" -C "arrivo foto" -f /tmp/chiave-galleria
    ```
 
 2. Copia la parte **pubblica**:
 
    ```bash
-   pbcopy < ~/Desktop/chiave-galleria.pub
+   pbcopy < /tmp/chiave-galleria.pub
    ```
 
    Incollala nelle [Deploy keys della galleria](https://github.com/cevaboyz/fotografia/settings/keys/new): titolo
@@ -89,18 +99,21 @@ Questo repository ha bisogno di una chiave per scrivere nella galleria. Dal Term
 3. Copia la parte **privata**:
 
    ```bash
-   pbcopy < ~/Desktop/chiave-galleria
+   pbcopy < /tmp/chiave-galleria
    ```
 
    Incollala in un [nuovo secret di questo repository](../../settings/secrets/actions/new): nome `CHIAVE_GALLERIA`, poi
    **Add secret**.
 
-4. Cancella i due file dalla Scrivania:
+4. Prova la chiave: [Pubblica le foto](../../actions/workflows/pubblica.yml), **Run workflow**. In un paio di minuti
+   diventa verde; se qualcosa non va ricevi una segnalazione che dice cosa rifare.
+
+5. Cancella i due file e svuota gli appunti:
 
    ```bash
-   rm ~/Desktop/chiave-galleria ~/Desktop/chiave-galleria.pub
+   rm /tmp/chiave-galleria /tmp/chiave-galleria.pub; pbcopy < /dev/null
    ```
 
-La chiave vale solo per la galleria. Se pensi che qualcuno l'abbia vista, cancellala dalle
+Se pensi che qualcuno abbia visto la chiave, cancellala dalle
 [Deploy keys](https://github.com/cevaboyz/fotografia/settings/keys) e ripeti questi passi: le foto già online non ne
 risentono.

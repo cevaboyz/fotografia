@@ -27,22 +27,29 @@
 ## Repository di arrivo
 
 Un repository privato riceve gli originali caricati dal sito di GitHub; il suo workflow
-([arrivo/pubblica.yml](../arrivo/pubblica.yml)) scarica questo repository ed esegue i suoi script:
+([arrivo/pubblica.yml](../arrivo/pubblica.yml)) scarica questo repository ed esegue i suoi script, in due lavori su due
+macchine diverse:
 
-| Passo                        | Cosa fa                                                                                              | Che chiavi ha in mano        |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `scripts/arrivo.js`          | Legge le foto in attesa e le righe scritte da chi le ha caricate, scrive in `photos/`, ricontrolla   | Nessuna                      |
-| `scripts/arrivo-spedisci.sh` | Un commit con le sole foto nuove, sul `main` di questo repository                                    | La deploy key della galleria |
-| `scripts/arrivo-archivia.sh` | Sposta gli originali in `pubblicate/`, nel repository privato                                        | Il token del repo privato    |
-| `scripts/arrivo-avvisi.js`   | Aspetta che la foto sia nel manifest pubblicato e lo dice; apre una segnalazione per ogni foto ferma | Il token del repo privato    |
+| Lavoro     | Passo                        | Cosa fa                                                                                              | Che chiavi ha in mano           |
+| ---------- | ---------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `prepara`  | `scripts/arrivo.js`          | Legge le foto in attesa e le righe scritte da chi le ha caricate, le ripulisce, ricontrolla tutto    | Nessuna (token in sola lettura) |
+| `consegna` | `scripts/arrivo-spedisci.sh` | Un commit con le sole foto nuove, sul `main` di questo repository                                    | La deploy key della galleria    |
+| `consegna` | `scripts/arrivo-archivia.sh` | Sposta gli originali in `pubblicate/`, nel repository privato                                        | Il token del repository privato |
+| `consegna` | `scripts/arrivo-avvisi.js`   | Aspetta che la foto sia nel manifest pubblicato e lo dice; apre una segnalazione per ogni foto ferma | Il token del repository privato |
 
-- Il codice che viene da pacchetti (sharp, exifr, yaml) gira solo nel primo passo, dove non ci sono chiavi. Gli altri
-  usano git, ssh e quello che Node ha di suo.
+- Il codice che viene da pacchetti (sharp, exifr, yaml) gira solo in `prepara`, dove non ci sono chiavi. Tra un lavoro e
+  l'altro passano file, che `consegna` controlla: solo `photos/<nome>.jpg` e `.yml` verso la galleria, solo
+  `pubblicate/` nel repository privato.
+- Le righe sono testo semplice (`scripts/lib/info.js`). Maiuscole, sinonimi e refusi evidenti sono capiti e segnalati;
+  una riga che non ha un posto chiaro ferma la foto, perché quello che esce di qui è pubblico per sempre. L'ipotesi, se
+  c'è, è già scritta nella pagina da confermare.
+- Conta quello che è stato scritto da quando il file è lì, e l'ultima volta vince: il commit che l'ha portato, un testo
+  con lo stesso nome, un nuovo caricamento.
 - Una foto è in attesa finché sta fuori da `pubblicate/`: ogni esecuzione riguarda tutte quelle in attesa. Se una si
-  interrompe a metà, la successiva riprende da lì senza doppioni.
-- Le righe sono testo semplice (`scripts/lib/info.js`): maiuscole, sinonimi e refusi evidenti sono capiti e segnalati,
-  quello che non si può indovinare viene chiesto.
-- Una foto entra solo se la galleria, con lei dentro, supera gli stessi controlli della CI.
+  interrompe a metà, la successiva riprende da lì senza doppioni. Si archivia un file solo se è ancora quello preparato:
+  una versione nuova arrivata nel frattempo resta in attesa.
+- Una foto entra solo se la galleria, con lei dentro, supera gli stessi controlli della CI. È online quando il manifest
+  pubblicato mostra quella versione (l'impronta è nel nome dei file) con quei testi.
 
 ## Controlli automatici
 

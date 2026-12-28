@@ -25,7 +25,8 @@ try {
     for (const file of tracked) {
       if (/\.(jpe?g|png|webp|avif|heic|heif|tiff?|raf|dng|gif|bmp)$/i.test(file) && !/^photos\/[^/]+$/.test(file)) {
         errors.push(
-          `${file}: le immagini sono ammesse solo in photos/ (dove vengono controllate). Spostala fuori dal repo o passala da "npm run ingest".`,
+          `${file}: le immagini sono ammesse solo in photos/ (dove vengono controllate). Spostala fuori dal repo o passala da "npm run ingest". ` +
+            'Se è un originale ed è già su GitHub, cancellarlo non basta: vedi "Se un originale è finito qui per sbaglio" in docs/AGGIUNGERE-FOTO.md.',
         );
       }
     }

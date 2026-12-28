@@ -98,9 +98,12 @@ In **Settings**:
 - **Advanced Security** (o _Code security_): attiva _Dependabot alerts_, _Dependabot security
   updates_, _Secret scanning_ con _Push protection_, _Private vulnerability reporting_.
 - **Actions → General → Workflow permissions**: _Read repository contents and packages permissions_.
-- **Rules → Rulesets → New branch ruleset** su `main`: blocca force push e cancellazione; se lavori
-  con pull request, richiedi il controllo `check`. Con il repository di arrivo (passo 7) aggiungi _Deploy keys_
-  alla _Bypass list_, altrimenti le sue foto vengono rifiutate.
+- **Rules → Rulesets → New branch ruleset** su `main`: blocca force push e cancellazione, con la _Bypass list_ vuota.
+  Se lavori con pull request e vuoi richiedere il controllo `check`, fallo in un secondo ruleset; con il repository di
+  arrivo (passo 7) aggiungi a quello, e solo a quello, _Deploy keys_ nella _Bypass list_, altrimenti le sue foto vengono
+  rifiutate.
+- **Environments → ovh → Required reviewers** (facoltativo): con il tuo nome qui, ogni nuova versione della pagina
+  aspetta la tua conferma prima di andare sul sito. Le foto non passano da lì. Vedi [SECURITY.md](../SECURITY.md).
 - Sul tuo account: autenticazione a due fattori attiva.
 
 ## 6. Collegare la galleria al sito principale
@@ -129,10 +132,11 @@ Se in futuro cambia la regola della CSP nel `.htaccess` del sito, va ricontrolla
 Serve a caricare le foto dal sito di GitHub, senza terminale: vedi [AGGIUNGERE-FOTO.md](AGGIUNGERE-FOTO.md).
 
 1. Crea un repository **privato** (per esempio `fotografia-arrivo`), con il branch `main`.
-2. Copiaci [arrivo/README.md](../arrivo/README.md) come `README.md` e
-   [arrivo/pubblica.yml](../arrivo/pubblica.yml) come `.github/workflows/pubblica.yml`.
-3. Crea la chiave come spiegato in fondo a quel README: la parte pubblica nelle _Deploy keys_ di questo repository con
-   **Allow write access**, la parte privata nel secret `CHIAVE_GALLERIA` di quello privato.
+2. Copiaci due file, con il pulsante **Copy raw file** di GitHub:
+   [arrivo/README.md](../arrivo/README.md) come `README.md` e [arrivo/pubblica.yml](../arrivo/pubblica.yml) come
+   `.github/workflows/pubblica.yml`.
+3. Apri il README **del repository privato**, non la copia che c'è qui (i suoi link funzionano solo da là), e segui
+   «Una volta sola»: crea la chiave, la mette al suo posto e la prova.
 
 Le regole stanno tutte qui, negli script `scripts/arrivo*`: quello privato ha solo il workflow che li chiama, e usa
 sempre la versione di `main`.
