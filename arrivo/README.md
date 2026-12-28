@@ -102,36 +102,73 @@ Si fa nella galleria: nell'avviso di ogni foto c'è il link **Correggi i testi**
 
 ## Una volta sola
 
-Questo repository ha bisogno di una chiave per scrivere nella galleria. Dal Terminale del Mac:
+Questo repository ha bisogno di una chiave per scrivere nella galleria. Si crea dal computer, in una finestra in cui si
+incollano i comandi. Lasciala aperta fino all'ultimo passo.
 
-1. Crea la chiave, in una cartella temporanea:
+- **Windows:** premi il tasto Windows, scrivi `PowerShell` e apri **Windows PowerShell**.
+- **Mac:** premi ⌘ spazio, scrivi `Terminale` e premi Invio.
+
+1. Crea la chiave.
+
+   Windows (fa due domande sulla _passphrase_: premi Invio tutte e due le volte, senza scrivere nulla):
+
+   ```powershell
+   ssh-keygen -t ed25519 -C "arrivo foto" -f $HOME\chiave-galleria
+   ```
+
+   Mac:
 
    ```bash
    ssh-keygen -t ed25519 -N "" -C "arrivo foto" -f /tmp/chiave-galleria
    ```
 
-2. Copia la parte **pubblica**:
+2. Apri le [Deploy keys della galleria](https://github.com/cevaboyz/fotografia/settings/keys/new) e in **Title** scrivi
+   `Arrivo foto`. Poi copia la parte **pubblica**.
+
+   Windows:
+
+   ```powershell
+   Get-Content $HOME\chiave-galleria.pub | Set-Clipboard
+   ```
+
+   Mac:
 
    ```bash
    pbcopy < /tmp/chiave-galleria.pub
    ```
 
-   Incollala nelle [Deploy keys della galleria](https://github.com/cevaboyz/fotografia/settings/keys/new): titolo
-   `Arrivo foto`, accendi **Allow write access**, poi **Add key**.
+   Incollala in **Key** (comincia con `ssh-ed25519`), accendi **Allow write access** e premi **Add key**.
 
-3. Copia la parte **privata**:
+3. Apri un [nuovo secret di questo repository](../../settings/secrets/actions/new) e in **Name** scrivi
+   `CHIAVE_GALLERIA`. Poi copia la parte **privata**.
+
+   Windows:
+
+   ```powershell
+   Get-Content $HOME\chiave-galleria | Set-Clipboard
+   ```
+
+   Mac:
 
    ```bash
    pbcopy < /tmp/chiave-galleria
    ```
 
-   Incollala in un [nuovo secret di questo repository](../../settings/secrets/actions/new): nome `CHIAVE_GALLERIA`, poi
-   **Add secret**.
+   Incollala in **Secret** (comincia con `-----BEGIN`) e premi **Add secret**. Tra il comando e l'incolla non copiare
+   altro: gli appunti tengono una cosa sola. Dopo, invece, copia una parola qualsiasi: prende il posto della chiave.
 
 4. Prova la chiave: [Pubblica le foto](../../actions/workflows/pubblica.yml), **Run workflow**. In un paio di minuti
    diventa verde; se qualcosa non va ricevi una segnalazione che dice cosa rifare.
 
-5. Cancella i due file e svuota gli appunti:
+5. Quando la prova è verde cancella i due file.
+
+   Windows:
+
+   ```powershell
+   Remove-Item $HOME\chiave-galleria, $HOME\chiave-galleria.pub
+   ```
+
+   Mac:
 
    ```bash
    rm /tmp/chiave-galleria /tmp/chiave-galleria.pub; pbcopy < /dev/null

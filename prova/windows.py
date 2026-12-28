@@ -3,6 +3,7 @@
 Every key made here is thrown away, and no private part is ever printed: only what is true or false about it.
 """
 import base64
+import os
 import pathlib
 import queue
 import re
@@ -16,6 +17,9 @@ from winpty import PtyProcess
 
 HOME = pathlib.Path.home()
 KEY, PUB = HOME / 'chiave-galleria', HOME / 'chiave-galleria.pub'
+# The commands are the ones written in the instructions, read from there: what is tried is what a person will copy.
+BLOCKS = re.findall(r'```powershell\n(.*?)```', pathlib.Path('arrivo/README.md').read_text('utf-8'), re.S)
+CREATE, PUBLIC, PRIVATE, DELETE = [' '.join(block.split()) for block in BLOCKS]
 PROMPT = re.compile(r'^(PS )?[A-Za-z]:\\[^>]*>\s*$')
 results = []
 
@@ -23,13 +27,14 @@ results = []
 def check(name, ok, note=''):
     results.append((name, bool(ok)))
     print(f"{'ok   ' if ok else 'NO   '} {name}{'  ' + note if note else ''}", flush=True)
+    return bool(ok)
 
 
 class Window:
-    def __init__(self, command, rows=60, columns=118):
+    def __init__(self, command, rows=60, columns=118, cwd=HOME, env=None):
         self.screen = pyte.Screen(columns, rows)
         self.stream = pyte.Stream(self.screen)
-        self.pty = PtyProcess.spawn(command, cwd=str(HOME), dimensions=(rows, columns))
+        self.pty = PtyProcess.spawn(command, cwd=str(cwd), dimensions=(rows, columns), env=env)
         self.screen.write_process_input = lambda data: self.pty.write(data)  # answers "where is the cursor?"
         self.chunks = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
@@ -118,94 +123,78 @@ def usable(copied):
         target.unlink()
 
 
-def clean():
+def journey(name, command, cwd=HOME, home=HOME, utf8=False):
+    """The whole of the instructions, in one window."""
+    global KEY, PUB
+    print(f'\n=================== {name}', flush=True)
+    home.mkdir(parents=True, exist_ok=True)
+    KEY, PUB = home / 'chiave-galleria', home / 'chiave-galleria.pub'
     for file in (KEY, PUB):
         file.unlink(missing_ok=True)
-
-
-def whole_journey(name, command):
-    print(f'\n=================== {name}', flush=True)
-    clean()
-    window = Window(command)
-    check(f'{name}: si apre e aspetta un comando', window.ready(90))
-    print('prima riga:', window.lines()[-1] if window.lines() else '(vuoto)')
+    env = {**os.environ, 'USERPROFILE': str(home), 'HOMEDRIVE': home.drive, 'HOMEPATH': str(home)[2:]}
+    window = Window('cmd.exe' if utf8 else command, cwd=cwd, env=env)
+    window.ready(90)
+    if utf8:
+        window.run('chcp 65001')
+        window.run(command, 90)
+    print('prima riga:', window.lines()[-1])
     window.clear()
 
-    window.type('ssh-keygen -t ed25519 -C "arrivo foto" -f chiave-galleria')
+    window.type(CREATE)
     first = window.wait(r'passphrase', 60)
     window.type('')
     second = window.wait(r'again', 60)
     window.type('')
     done = window.ready()
     print('--- schermo dopo il passo 1')
-    print('\n'.join(window.lines()))
+    print('\n'.join(window.lines()[:9]))
     print('---')
-    check(f'{name}: due domande, due volte Invio', first and second and done)
-    check(f'{name}: i due file ci sono', KEY.exists() and PUB.exists())
-    if not (KEY.exists() and PUB.exists()):
+    if not check(f'{name}: due domande, due volte Invio, i due file ci sono', first and second and done and KEY.exists() and PUB.exists()):
         window.close()
         return
-    check(f'{name}: il nome della chiave è quello', PUB.read_text('ascii').strip().endswith(' arrivo foto'))
-    raw = KEY.read_bytes()
-    print('file della chiave: righe', raw.count(b'\n'), 'CRLF', raw.count(b'\r\n'), 'finisce a capo', raw.endswith(b'\n'))
 
     window.clear()
-    window.run('type chiave-galleria.pub | clip')
-    quiet = [row for row in window.lines() if row and not PROMPT.search(row) and 'type chiave' not in row]
-    public = clipboard()
-    check(f'{name}: la parte pubblica negli appunti è quella', same(public, PUB) and public.startswith('ssh-ed25519 '), describe(public))
-    check(f'{name}: non risponde nulla', not quiet, repr(quiet) if quiet else '')
+    window.run(PUBLIC)
+    copied = clipboard()
+    check(f'{name}: passo 2, negli appunti la parte pubblica', same(copied, PUB) and copied.startswith('ssh-ed25519 '), describe(copied))
+    window.run(PRIVATE)
+    copied = clipboard()
+    check(f'{name}: passo 3, negli appunti la parte privata', same(copied, KEY) and copied.startswith('-----BEGIN OPENSSH'), describe(copied))
+    check(f'{name}: la chiave, com\'è incollata, funziona', usable(copied))
+    said = [row for row in window.lines() if row and '| Set-Clipboard' not in row and not PROMPT.search(row)]
+    check(f'{name}: i passi 2 e 3 non rispondono nulla', not said, repr(said) if said else '')
 
-    window.run('type chiave-galleria | clip')
-    private = clipboard()
-    check(f'{name}: la parte privata negli appunti è quella', same(private, KEY) and private.startswith('-----BEGIN OPENSSH'), describe(private))
-    check(f'{name}: la chiave incollata funziona', usable(private))
-
-    # A second try, with the files still there.
     window.clear()
-    window.type('ssh-keygen -t ed25519 -C "arrivo foto" -f chiave-galleria')
-    asks = window.wait(r'Overwrite|y/n', 60)
+    window.type(CREATE)
+    asks = window.wait(r'y/n', 60)
     before = PUB.read_text('ascii')
     window.type('y')
-    again = window.wait(r'passphrase', 60)
+    window.wait(r'passphrase', 60)
     window.type('')
     window.wait(r'again', 60)
     window.type('')
     window.ready()
-    print('--- schermo del secondo tentativo')
-    print('\n'.join(window.lines()[:12]))
-    print('---')
-    check(f'{name}: chiede Overwrite, e con y la rifà', asks and again and PUB.read_text('ascii') != before)
-
-    if name != 'Prompt dei comandi':
-        window.run('Get-Content chiave-galleria | Set-Clipboard')
-        other = clipboard()
-        check(f'{name}: (alternativa) Set-Clipboard', same(other, KEY) and usable(other), describe(other))
-    # A PC set to UTF-8: a mark at the beginning would spoil the key without being seen.
-    window.run('chcp 65001')
-    window.run('type chiave-galleria | clip')
-    utf8 = clipboard()
-    print('con UTF-8 (chcp 65001):', describe(utf8), 'funziona:', usable(utf8), flush=True)
+    check(f'{name}: con i file già lì chiede Overwrite, e con y la rifà', asks and PUB.read_text('ascii') != before)
 
     window.clear()
-    window.run('del chiave-galleria, chiave-galleria.pub')
-    print('--- schermo dopo del')
-    print('\n'.join(window.lines()))
-    print('---')
-    check(f'{name}: i due file non ci sono più', not KEY.exists() and not PUB.exists())
+    window.run(DELETE)
+    said = [row for row in window.lines() if row and 'Remove-Item' not in row and not PROMPT.search(row)]
+    check(f'{name}: passo 5, i due file non ci sono più e non risponde nulla', not KEY.exists() and not PUB.exists() and not said, repr(said) if said else '')
     window.close()
-    clean()
 
 
-print(subprocess.run(
-    ['powershell', '-NoProfile', '-Command',
-     '$v = Get-ItemProperty "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"; "$($v.ProductName) $($v.DisplayVersion) build $($v.CurrentBuild)"; "PowerShell " + $PSVersionTable.PSVersion; (Get-Command ssh-keygen -All).Source; "utf8 di sistema: " + [Text.Encoding]::Default.CodePage'],
-    capture_output=True, text=True).stdout)
-print(subprocess.run(['ssh', '-V'], capture_output=True, text=True).stderr)
-
-whole_journey('Windows PowerShell', 'powershell.exe -NoLogo -NoProfile')
-whole_journey('PowerShell 7', 'pwsh.exe -NoLogo -NoProfile')
-whole_journey('Prompt dei comandi', 'cmd.exe')
+for line in (CREATE, PUBLIC, PRIVATE, DELETE):
+    print('comando:', line)
+five, seven = 'powershell.exe -NoLogo -NoProfile', 'pwsh.exe -NoLogo -NoProfile'
+system = pathlib.Path(os.environ['SystemRoot']) / 'System32'
+spaced = HOME / 'prova' / 'Nome Cognomè'
+journey('Windows PowerShell', five)
+journey('PowerShell 7', seven)
+journey('Windows PowerShell, aperto in System32', five, cwd=system)
+journey('Windows PowerShell, PC in UTF-8', five, utf8=True)
+journey('PowerShell 7, PC in UTF-8', seven, utf8=True)
+journey('Windows PowerShell, cartella con spazio e accento', five, home=spaced)
+journey('PowerShell 7, cartella con spazio e accento', seven, home=spaced)
 
 bad = [name for name, ok in results if not ok]
 print(f'\n{len(results) - len(bad)} controlli riusciti su {len(results)}')
