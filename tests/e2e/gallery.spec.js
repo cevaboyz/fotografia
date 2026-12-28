@@ -850,6 +850,21 @@ test.describe('layout and gestures', () => {
   });
 });
 
+test('a photograph published a moment ago is there at once: the list is asked again at every visit', async ({ page }) => {
+  // Seen from the page: with requests intercepted, as they are here, the browser has no cache to be tested.
+  await page.addInitScript(() => {
+    const ask = window.fetch;
+    window.asked = [];
+    window.fetch = (url, options) => {
+      window.asked.push([String(url).split('/').pop(), options?.cache]);
+      return ask(url, options);
+    };
+  });
+  await page.goto(PAGES_URL);
+  await ready(page);
+  expect(await page.evaluate(() => window.asked)).toEqual([['manifest.json', 'no-cache']]);
+});
+
 test.describe('failure modes', () => {
   test('shows a message and a working retry when the manifest is unreachable', async ({ page }) => {
     let fail = true;

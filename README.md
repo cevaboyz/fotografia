@@ -25,6 +25,9 @@ visitatore ──► /fotografia/ ──► legge manifest.json da GitHub Pages 
 
 ## Uso quotidiano
 
+Dal sito di GitHub: si trascina l'originale nel repository privato di arrivo, si scrivono titolo, descrizione, luogo e
+temi, e la foto va online da sola ([come funziona](docs/AGGIUNGERE-FOTO.md)). Dal computer, con il terminale:
+
 ```bash
 npm install
 ```

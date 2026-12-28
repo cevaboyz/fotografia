@@ -1,0 +1,26 @@
+# This file lives in the private repository, as .github/workflows/pubblica.yml. It only says when: what to do is in the
+# gallery, .github/workflows/arrivo.yml, always as it is in main. So when that changes there is nothing to copy again.
+name: Pubblica le foto
+
+on:
+  push:
+    branches: [main]
+  # By hand, from Actions: it tries the key, and takes care of what waits.
+  workflow_dispatch:
+
+permissions: {}
+
+# One delivery at a time, never stopped halfway. What arrives in the meantime is taken care of by the next one.
+concurrency:
+  group: pubblica
+  cancel-in-progress: false
+
+jobs:
+  foto:
+    uses: cevaboyz/fotografia/.github/workflows/arrivo.yml@main
+    # The most that its jobs can have: the one that prepares the photographs takes less.
+    permissions:
+      contents: write # files the originals away, comments on the commits
+      issues: write # says what a photograph lacks
+    secrets:
+      CHIAVE_GALLERIA: ${{ secrets.CHIAVE_GALLERIA }}

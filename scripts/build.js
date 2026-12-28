@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadConfig, resolveMediaBaseUrl, ROOT } from './lib/config.js';
 import { presentExif } from './lib/exif.js';
-import { buildDerivatives, buildShareImage } from './lib/images.js';
+import { buildDerivatives, buildShareImage, publishedAt } from './lib/images.js';
 import { loadPhotos } from './lib/photos.js';
 import { buildSite, directorySize } from './lib/site.js';
 
@@ -65,12 +65,21 @@ async function main() {
   await rm(outRoot, { recursive: true, force: true });
   await mkdir(pagesDir, { recursive: true });
 
+  const mediaBaseUrl = resolveMediaBaseUrl(
+    config,
+    values['media-base-url'] ? { ...process.env, MEDIA_BASE_URL: values['media-base-url'] } : process.env,
+  );
+  // Only the real gallery is online.
+  const published = mediaBaseUrl && !values.photos ? publishedAt(mediaBaseUrl) : undefined;
+
   const entries = [];
   for (const [index, photo] of photos.entries()) {
-    const derivatives = await buildDerivatives(photo, config, path.join(pagesDir, 'media'), cacheDir);
+    const derivatives = await buildDerivatives(photo, config, path.join(pagesDir, 'media'), cacheDir, published);
     entries.push(toManifestEntry(photo, derivatives));
     console.log(`foto    ${String(index + 1).padStart(2)}/${photos.length} ${photo.id} (${mb(derivatives.bytes)})`);
   }
+
+  if (published?.count) console.log(`cache   ${published.count} file ripresi dalla galleria che è già online`);
 
   // The link-preview image: the first featured photo, otherwise the first one.
   const cover = photos.find((photo) => photo.featured) ?? photos[0];
@@ -84,10 +93,6 @@ async function main() {
   const year = String(new Date().getFullYear());
   await buildSite({ outDir: pagesDir, variant: 'pages', config, mediaBaseUrl: null, share: null, year });
 
-  const mediaBaseUrl = resolveMediaBaseUrl(
-    config,
-    values['media-base-url'] ? { ...process.env, MEDIA_BASE_URL: values['media-base-url'] } : process.env,
-  );
   if (mediaBaseUrl) {
     await buildSite({ outDir: ovhDir, variant: 'ovh', config, mediaBaseUrl, share, year });
     const ovhBytes = await directorySize(ovhDir);

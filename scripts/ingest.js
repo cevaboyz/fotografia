@@ -12,10 +12,8 @@ import { readdir, readFile, stat, writeFile, access, mkdir } from 'node:fs/promi
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import sharp from 'sharp';
-import YAML from 'yaml';
 import { loadConfig, ROOT } from './lib/config.js';
-import { readEmbedded } from './lib/exif.js';
+import { prepareImage, sidecarText } from './lib/prepare.js';
 import { slugify, SLUG_PATTERN } from './lib/slug.js';
 
 const INPUT_EXT = /\.(jpe?g|tiff?|png|webp)$/i;
@@ -24,12 +22,6 @@ const exists = (file) =>
     () => true,
     () => false,
   );
-
-const SIDECAR_HEADER = `# Testi e dati di scatto di questa fotografia.
-# Compila i campi segnati TODO, poi controlla con: npm run validate
-# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
-# location: tienila generica (valle, zona), è un sito pubblico.
-`;
 
 export function sidecarTemplate(exif) {
   const doc = {
@@ -41,7 +33,7 @@ export function sidecarTemplate(exif) {
     featured: false,
     exif: { ...exif, film_simulation: '' },
   };
-  return SIDECAR_HEADER + YAML.stringify(doc);
+  return sidecarText(doc, '# Compila i campi segnati TODO, poi controlla con: npm run validate');
 }
 
 async function expand(inputs) {
@@ -90,16 +82,7 @@ async function main() {
     }
 
     // Read once into memory, so input and output may be the same file.
-    const input = await readFile(file);
-    const { exif, hasGps } = await readEmbedded(input);
-    const edge = config.images.sourceMaxEdge;
-    // rotate() bakes in the EXIF orientation before the metadata is dropped;
-    // sharp writes no metadata unless asked to, and converts to sRGB.
-    const { data, info } = await sharp(input)
-      .rotate()
-      .resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality: 90, mozjpeg: true, chromaSubsampling: '4:4:4' })
-      .toBuffer({ resolveWithObject: true });
+    const { data, info, exif, hasGps } = await prepareImage(await readFile(file), config.images);
     await writeFile(jpgPath, data);
     const { width, height, size } = info;
 

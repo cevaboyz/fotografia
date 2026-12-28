@@ -14,7 +14,8 @@
 
 ## Flusso
 
-1. `scripts/ingest.js` (in locale): originale → `photos/nome.jpg` ripulita + `photos/nome.yml`.
+1. L'originale diventa `photos/nome.jpg`, ripulita, e `photos/nome.yml`: con `scripts/ingest.js` in locale, oppure
+   dal repository di arrivo (sotto).
 2. `scripts/build.js` (in CI): valida, genera le versioni AVIF/WebP in `dist/site-pages/media/`,
    scrive `manifest.json` e due copie della pagina:
    - `dist/site-pages/`: copia completa pubblicata su GitHub Pages. Serve le immagini e funziona da
@@ -22,6 +23,37 @@
    - `dist/site-ovh/fotografia/`: lo scheletro per il sito personale, con l'URL assoluto delle immagini.
 3. `site/assets/app.js` (nel browser): scarica il manifest e disegna il mirino (una fotografia per
    schermata), il pannello dei dati e i provini con i filtri per tema.
+
+## Repository di arrivo
+
+Un repository privato riceve gli originali caricati dal sito di GitHub. Il suo workflow sono poche righe
+([arrivo/pubblica.yml](../arrivo/pubblica.yml)) che chiamano quello di questo repository
+([arrivo.yml](../.github/workflows/arrivo.yml)), sempre nella versione di `main`: due lavori su due macchine diverse, con
+gli script che stanno qui.
+
+| Lavoro     | Passo                        | Cosa fa                                                                                              | Che chiavi ha in mano           |
+| ---------- | ---------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `prepara`  | `scripts/arrivo.js`          | Legge le foto in attesa e le righe scritte da chi le ha caricate, le ripulisce, ricontrolla tutto    | Nessuna (token in sola lettura) |
+| `consegna` | `scripts/arrivo-spedisci.sh` | Un commit con le sole foto nuove, sul `main` di questo repository                                    | La deploy key della galleria    |
+| `consegna` | `scripts/arrivo-archivia.sh` | Sposta gli originali in `pubblicate/`, nel repository privato                                        | Il token del repository privato |
+| `consegna` | `scripts/arrivo-avvisi.js`   | Aspetta che la foto sia nel manifest pubblicato e lo dice; apre una segnalazione per ogni foto ferma | Il token del repository privato |
+
+- Il codice che viene da pacchetti (sharp, exifr, yaml) gira solo in `prepara`, dove non ci sono chiavi. Tra un lavoro e
+  l'altro passano file, che `consegna` ricontrolla: verso la galleria solo `photos/<nome>.jpg` e `.yml`, e nessuna immagine
+  che contenga altro oltre ai pixel; nel repository privato solo `pubblicate/`. Riavviare solo `consegna` non rispedisce
+  foto preparate prima.
+- Le righe sono testo semplice (`scripts/lib/info.js`), con due regole: ogni riga ha la sua voce davanti o comincia con
+  `#`, e vale solo l'ultima cosa scritta per quella foto, per intero. Una riga che non ha un posto chiaro ferma la foto,
+  perché quello che esce di qui è pubblico per sempre; l'ipotesi, se c'è, è già scritta nella pagina da confermare.
+- Un testo può arrivare con il commit che porta la foto, da un file di testo con il suo nome (`DSCF1.jpg.txt`, quello delle
+  pagine «Completa qui», o `DSCF1.txt`), o ricaricando la foto. Quello che è stato scritto nello stesso commit si legge
+  insieme: il file, il messaggio, e il titolo quando sembra chiedere di aspettare. Con più foto insieme, ognuna ha le righe
+  sotto il nome del suo file.
+- Una foto è in attesa finché sta fuori da `pubblicate/`: ogni esecuzione riguarda tutte quelle in attesa. Se una si
+  interrompe a metà, la successiva riprende da lì senza doppioni. Se nel frattempo nel repository privato è cambiato
+  qualcosa non parte nulla: ricomincia da capo l'esecuzione nata da quel cambiamento.
+- Una foto entra solo se la galleria, con lei dentro, supera gli stessi controlli della CI. È online quando il manifest
+  pubblicato mostra quella versione (l'impronta è nel nome dei file) con quei testi.
 
 ## Controlli automatici
 
@@ -116,7 +148,12 @@ browser", la galleria online non funziona in un browser: è il segnale per annul
 - Senza JavaScript la galleria non mostra fotografie (c'è un messaggio). Le immagini non sono
   nell'HTML, quindi i motori di ricerca le indicizzano meno bene di una pagina statica.
 - Se GitHub Pages non risponde, la pagina mostra un messaggio con un pulsante per riprovare.
-- GitHub Pages mette in cache i file per circa 10 minuti: una foto nuova può comparire con questo ritardo.
+- Le immagini già codificate si riprendono dalla cache di GitHub Actions che, dopo una settimana senza build, viene
+  svuotata: allora si riprendono dalla galleria pubblicata. Si codificano da capo solo le foto nuove, o tutte se cambiano
+  le impostazioni di codifica (circa 20 secondi l'una). Per rifarle comunque dai sorgenti, per esempio se si sospetta che
+  un'immagine pubblicata sia stata alterata, si alza `PIPELINE_VERSION` in `scripts/lib/images.js`.
+- GitHub Pages può tenere in cache il manifest per qualche minuto: una foto nuova può comparire con questo ritardo. Il
+  browser invece lo richiede a ogni visita.
 - Le fotografie sono pubbliche e scaricabili: il limite di 2400 px è l'unica protezione.
 - I controlli settimanali si disattivano dopo 60 giorni senza attività nel repository (regola di
   GitHub per i repository pubblici): vanno riattivati dalla scheda Actions.

@@ -220,7 +220,13 @@ export async function loadPhotos(dir, config) {
     try {
       data = YAML.parse(await readFile(path.join(dir, sidecarName), 'utf8'));
     } catch (error) {
-      errors.push(`${sidecarName}: YAML non valido (${error.message.split('\n')[0]})`);
+      // The usual reason: "it: Alba: il primo sole". The person who wrote it does not read English error messages.
+      const hint = /mapping|implicit key/i.test(error.message)
+        ? 'un testo che contiene i due punti va messo tra virgolette'
+        : "c'è un errore di scrittura";
+      errors.push(
+        `${sidecarName}: ${hint}${error.linePos ? `, alla riga ${error.linePos[0].line}` : ''} (YAML non valido: ${error.message.split('\n')[0]})`,
+      );
       continue;
     }
     const { meta, errors: sidecarErrors } = validateSidecar(data);

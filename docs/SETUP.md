@@ -1,7 +1,7 @@
 # Configurazione iniziale
 
 Da fare una volta sola. I passi 1-3 mettono online le immagini, il passo 4 pubblica la pagina sul
-sito, i passi 5-6 completano sicurezza e integrazione.
+sito, i passi 5-6 completano sicurezza e integrazione, il passo 7 serve a caricare le foto dal sito di GitHub.
 
 ## 1. Repository
 
@@ -98,8 +98,12 @@ In **Settings**:
 - **Advanced Security** (o _Code security_): attiva _Dependabot alerts_, _Dependabot security
   updates_, _Secret scanning_ con _Push protection_, _Private vulnerability reporting_.
 - **Actions → General → Workflow permissions**: _Read repository contents and packages permissions_.
-- **Rules → Rulesets → New branch ruleset** su `main`: blocca force push e cancellazione; se lavori
-  con pull request, richiedi il controllo `check`.
+- **Rules → Rulesets → New branch ruleset** su `main`: blocca force push e cancellazione, con la _Bypass list_ vuota.
+  Se lavori con pull request e vuoi richiedere il controllo `check`, fallo in un secondo ruleset; con il repository di
+  arrivo (passo 7) aggiungi a quello, e solo a quello, _Deploy keys_ nella _Bypass list_, altrimenti le sue foto vengono
+  rifiutate.
+- **Environments → ovh → Required reviewers** (facoltativo): con il tuo nome qui, ogni nuova versione della pagina
+  aspetta la tua conferma prima di andare sul sito. Le foto non passano da lì. Vedi [SECURITY.md](../SECURITY.md).
 - Sul tuo account: autenticazione a due fattori attiva.
 
 ## 6. Collegare la galleria al sito principale
@@ -122,6 +126,25 @@ Nel repository del sito restano da fare, a mano:
 
 Se in futuro cambia la regola della CSP nel `.htaccess` del sito, va ricontrollato che
 `/fotografia/` risponda ancora con la propria.
+
+## 7. Repository di arrivo
+
+Serve a caricare le foto dal sito di GitHub, senza terminale: vedi [AGGIUNGERE-FOTO.md](AGGIUNGERE-FOTO.md).
+
+1. Crea un repository **privato** (per esempio `fotografia-arrivo`), con il branch `main`.
+2. Copiaci due file, con il pulsante **Copy raw file** di GitHub:
+   [arrivo/README.md](../arrivo/README.md) come `README.md` e [arrivo/pubblica.yml](../arrivo/pubblica.yml) come
+   `.github/workflows/pubblica.yml`.
+3. Apri il README **del repository privato**, non la copia che c'è qui (i suoi link funzionano solo da là), e segui
+   «Una volta sola»: crea la chiave, la mette al suo posto e la prova.
+
+Le regole stanno tutte qui: il workflow del repository privato chiama [arrivo.yml](../.github/workflows/arrivo.yml), sempre
+nella versione di `main`. Quando qui cambia qualcosa non c'è nulla da ricopiare, tranne le istruzioni se sono cambiate.
+
+Quanto consuma: nei repository privati le Actions sono a consumo. Il piano gratuito comprende 12 dollari al mese, che al
+prezzo di dicembre 2026 (0,006 dollari al minuto) sono 2.000 minuti; un caricamento ne usa all'incirca una decina, quasi
+tutti per aspettare che la foto sia online. Finita la quota, se l'account non ha un metodo di pagamento le Actions si
+fermano e non viene addebitato nulla: [i dettagli](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
 
 ## Facoltativo: un dominio tuo per le immagini
 

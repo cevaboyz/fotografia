@@ -224,7 +224,9 @@ async function loadManifest() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), MANIFEST_TIMEOUT_MS);
   try {
-    const response = await fetch(url, { credentials: 'omit', signal: controller.signal });
+    // Asked again at every visit: whoever has just been here must see a photograph published since. If nothing has
+    // changed the answer is one line long.
+    const response = await fetch(url, { credentials: 'omit', cache: 'no-cache', signal: controller.signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const text = await response.text();
     if (text.length > MANIFEST_MAX_CHARS) throw new Error('Manifest too large');
