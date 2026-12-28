@@ -545,6 +545,17 @@ test('optional lines: date, film, in front; what must not be seen stays here', a
   assert.deepEqual(sent, ['lago-nero-all-alba.jpg', 'lago-nero-all-alba.yml']);
 });
 
+test('a merge says nothing of its own, and is the last commit all the same', async () => {
+  await send({ 'x.jpg': 'alba-in-quota.jpg' }, 'Add files via upload\n\ntitolo: Uno');
+  await git(inbox, 'checkout', '-q', '-b', 'altro');
+  await send({ 'x.jpg.txt': 'titolo: Uno\nluogo: Gleno' }, 'Create x.jpg.txt');
+  await git(inbox, 'checkout', '-q', 'main');
+  await git(inbox, 'merge', '-q', '--no-ff', '-m', 'Merge pull request #1 from io/altro\n\nCreate x.jpg.txt', 'altro');
+  const { stopped, head } = await arrive();
+  assert.equal(stopped[0].template, 'titolo: Uno\ndescrizione:\nluogo: Gleno\ntemi:\n');
+  assert.equal(head, await git(inbox, 'rev-parse', 'HEAD'));
+});
+
 test('nothing waits: nothing happens; a gallery with a problem of its own is left alone', async () => {
   const quiet = await arrive();
   assert.deepEqual([quiet.ready, quiet.stopped, quiet.files, quiet.moves], [[], [], '', []]);

@@ -60,7 +60,7 @@ export function withWaiting(commits) {
   return commits;
 }
 
-/** The private repository: the files that wait, as { file: blob }, and its commits from the newest. */
+/** The private repository: its last commit (head), the files that wait, as { file: blob }, and its commits from the newest. */
 async function look(inbox) {
   const git = async (...args) => (await run('git', ['-C', inbox, ...args], { maxBuffer: 2 ** 28 })).stdout;
   const files = new Map();
@@ -69,8 +69,8 @@ async function look(inbox) {
     const [, blob, file] = /^100\d+ ([0-9a-f]+) \d+\t([\s\S]*)$/.exec(entry) ?? [];
     if (file && !NOT_WAITING.test(file)) files.set(file, blob);
   }
-  // Names are never given to git as patterns: "foto[1].jpg" would also be foto1.jpg.
-  const log = await git('log', '--no-renames', '--name-status', '-z', '--format=%x01%H%x00%B%x00');
+  // Names are never given to git as patterns: "foto[1].jpg" would also be foto1.jpg. A merge says nothing of its own.
+  const log = await git('log', '--no-merges', '--no-renames', '--name-status', '-z', '--format=%x01%H%x00%B%x00');
   const commits = log
     .split(/\x01(?=[0-9a-f]{40,64}\0)/) // eslint-disable-line no-control-regex
     .slice(1)
@@ -81,7 +81,7 @@ async function look(inbox) {
       for (let i = 0; i + 1 < changes.length; i += 2) touched.set(changes[i + 1], changes[i]);
       return { sha, message, touched };
     });
-  return { files, commits: withWaiting(commits) };
+  return { head: (await git('rev-parse', 'HEAD')).trim(), files, commits: withWaiting(commits) };
 }
 
 /** A text file. sure: false when it was not saved in UTF-8, so that its accents may have been read wrong. */
@@ -254,7 +254,7 @@ async function main() {
   /** How to call one of them so that it can only be that one. */
   const callIt = (id) => `sostituisce: ${called(id).length === 1 ? id : `#foto=${id}`}`;
 
-  const { files, commits } = await look(inbox);
+  const { head, files, commits } = await look(inbox);
   const photos = [...files.keys()].filter(isPicture).sort();
   const texts = [...files.keys()].filter(isText);
   const others = [...files.keys()].filter((file) => !photos.includes(file) && !texts.includes(file));
@@ -397,10 +397,7 @@ async function main() {
     .map(({ sha }) => sha);
 
   const fresh = ready.filter((item) => !item.already);
-  await writeFile(
-    path.join(out, 'arrivo.json'),
-    JSON.stringify({ head: commits[0]?.sha, site: config.site, ready, stopped, orphans, unheard }, null, 2),
-  );
+  await writeFile(path.join(out, 'arrivo.json'), JSON.stringify({ head, site: config.site, ready, stopped, orphans, unheard }, null, 2));
   // Plain files for the shell steps. Ids are made of letters, numbers and hyphens: nothing to quote.
   await writeFile(path.join(out, 'files'), fresh.flatMap(({ id }) => [`photos/${id}.jpg\n`, `photos/${id}.yml\n`]).join(''));
   await writeFile(

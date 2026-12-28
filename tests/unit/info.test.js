@@ -513,3 +513,21 @@ test('whoever asks to wait is asked, wherever it is written', () => {
   assert.equal(lines, `${FOUR}nascosta:\n# Non pubblicare ancora\n`);
   assert.equal(why(lines.replace('nascosta:', 'nascosta: no')), '');
 });
+
+test('small things that a person writes and a machine does not expect', () => {
+  const tags = (value) => read(`${FOUR}temi: ${value}`.replace('temi: montagna, lago\n', '')).info.tags;
+  assert.deepEqual(tags('montagna e lago e neve'), ['montagna', 'lago', 'neve']);
+  assert.deepEqual(tags('bianco e nero, luna e stelle'), ['bianco-e-nero', 'luna-e-stelle']);
+  assert.equal(readDate('12 ottobre 2026'), '2026-10-12T00:00:00');
+  assert.equal(readDate('1° Maggio 2026, ore 7.05'), '2026-05-01T07:05:00');
+  for (const wrong of ['12 brumaio 2026', '31 febbraio 2026', 'ottobre 2026']) assert.equal(readDate(wrong), null, wrong);
+  assert.equal(read(`${FOUR}in evidenza: Sì!`).info.featured, true);
+  assert.equal(page(`${FOUR}in evidenza: forse`), `${FOUR}in evidenza:\n`);
+  assert.match(why(`${FOUR}in evidenza:`), /dopo «in evidenza:» scrivi sì o no/);
+  // The photograph they came with has the words ready, the one that was here already has not.
+  const [here, there] = ['z/DSCF1.jpg', 'v/DSCF1.jpg'].map((photo) =>
+    partFor(`DSCF1.jpg\n${LAKE}\n\nb.jpg\n${HORSES}`, photo, ['z/DSCF1.jpg', 'b.jpg'], { others: ['v/DSCF1.jpg'] }),
+  );
+  assert.match(here.guess, /Lago Nero/);
+  assert.ok(there.doubt && !there.guess);
+});

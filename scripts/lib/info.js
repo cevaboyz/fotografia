@@ -389,7 +389,8 @@ export function partFor(text, photo, photos, { others = [], served = [] } = {}) 
   const several = mine.find((part) => part.photos.length > 1)?.photos;
   if (several) {
     const doubt = `ci sono ${several.length} foto che si chiamano «${base(photo)}», in cartelle diverse, e non so di quale parla quello che hai scritto`;
-    return { doubt, asides: [], notes: [] };
+    const probably = came && several.filter((one) => photos.includes(one)).length === 1;
+    return { doubt, guess: probably ? own : '', asides: [], notes: [] };
   }
   if (!came) return { texts: [own], own, asides: [], notes: [] };
 
@@ -436,14 +437,19 @@ export function partFor(text, photo, photos, { others = [], served = [] } = {}) 
   return { texts: [...shared, ...(own ? [own] : [])], own, asides, notes: photo === photos[0] ? told : [] };
 }
 
-const YES = /^(si|yes|true|vero|x|1)$/;
-const NO = /^(no|false|falso|0)$/;
+const YES = /^(si|yes|true|vero|x|1)[.!]*$/;
+const NO = /^(no|false|falso|0)[.!]*$/;
+const MONTHS = 'gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre'.split(' ');
 
-/** "12/10/2026 07:41" or "2026-10-12 07:41" -> "2026-10-12T07:41:00"; null when it is not a date. */
+/** "12/10/2026 07:41", "12 ottobre 2026" or "2026-10-12 07:41" -> "2026-10-12T07:41:00"; null when it is not a date. */
 export function readDate(value) {
   const time = String.raw`(?:[ T,]+(?:ore\s+)?(\d{1,2})[:.](\d{2})(?::(\d{2}))?)?`;
   const iso = new RegExp(String.raw`^(\d{4})-(\d{1,2})-(\d{1,2})${time}$`).exec(value.trim());
-  const italian = new RegExp(String.raw`^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})${time}$`).exec(value.trim());
+  const words = value.toLowerCase().replace(/°? +([a-z]+) +(?=\d{4})/, (all, name) => {
+    const month = MONTHS.indexOf(name) + 1;
+    return month ? `/${month}/` : all;
+  });
+  const italian = new RegExp(String.raw`^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})${time}$`).exec(words.trim());
   if (!iso && !italian) return null;
   const [year, month, day] = iso ? [iso[1], iso[2], iso[3]] : [italian[3], italian[2], italian[1]];
   const [hour, minute, second] = (iso ?? italian).slice(4, 7).map((part) => Number(part ?? 0));
@@ -458,11 +464,14 @@ export function readDate(value) {
 function readTags(value, known, notes) {
   const found = [];
   const add = (tag) => tag && !found.includes(tag) && found.push(tag);
-  for (const word of value.split(/[,;#]/)) {
+  // "montagna e nebbia" without the comma, but not "bianco e nero", which is known as it is.
+  const apart = (word) => {
+    const words = word.split(/\s+e\s+/i);
+    return !known.includes(slugify(word)) && words.some((one) => known.includes(slugify(one))) ? words : [word];
+  };
+  for (const word of value.split(/[,;#]/).flatMap(apart)) {
     const tag = slugify(word);
     if (!tag || !known.length || known.includes(tag)) add(tag);
-    // "montagna e nebbia" without the comma, but not "bianco e nero", which is known as it is.
-    else if (tag.split('-e-').every((part) => known.includes(part))) tag.split('-e-').forEach(add);
     else {
       const meant = nearest(tag, known);
       if (meant) notes.push(`ho letto il tema «${word.trim()}» come «${meant.replaceAll('-', ' ')}», che c'è già`);
@@ -476,7 +485,7 @@ function readTags(value, known, notes) {
 /** The lines to fill in: what is known, what wants an answer and, as notes (#), the lines that have no place. */
 function page(fields, strays) {
   const others = Object.keys(LABELS).filter(
-    (field) => !ALWAYS.includes(field) && (fields[field] || (field === 'hidden' && field in fields)),
+    (field) => !ALWAYS.includes(field) && (fields[field] || (['hidden', 'featured'].includes(field) && field in fields)),
   );
   return `${[
     ...[...ALWAYS, ...others].map((field) => `${NAME[field]}: ${fields[field] ?? ''}`.trimEnd()),
