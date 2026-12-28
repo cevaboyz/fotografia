@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { OVH_URL, PAGES_URL } from '../../playwright.config.js';
+import { veil } from '../../scripts/lib/contact.js';
 
 const { site } = JSON.parse(readFileSync(new URL('../../gallery.config.json', import.meta.url), 'utf8'));
 
@@ -863,6 +864,82 @@ test('a photograph published a moment ago is there at once: the list is asked ag
   await page.goto(PAGES_URL);
   await ready(page);
   expect(await page.evaluate(() => window.asked)).toEqual([['manifest.json', 'no-cache']]);
+});
+
+test.describe('whose photographs they are', () => {
+  const rights = (page) => page.locator('.panel__rights');
+  const ask = (page) => rights(page).locator('[data-write]');
+  const askAll = (page) => page.locator('.sheet__foot [data-write]');
+
+  test('each photograph names its author and its year, and says how to ask for it, in both languages', async ({ page }) => {
+    await page.goto(PAGES_URL);
+    await ready(page);
+    await key(page, 'toggle-panel').click();
+    await expect(rights(page)).toHaveText(/^\s*© 2026 Andrea Castagna\s+Per usarla o avere l'originale, scrivimi\s*$/);
+    await expect(ask(page)).toHaveAttribute('href', `${site.origin}/#contact`);
+    await page.goto(`${PAGES_URL}en/#provini`);
+    await expect(page.locator('.sheet__foot')).toContainText('may not be copied, altered or republished without my written permission');
+    await expect(askAll(page)).toHaveAttribute('href', `${site.origin}/en/#contact`);
+  });
+
+  test('a photograph without a date has its author, and no hole where the year would be', async ({ page }) => {
+    await page.route('**/manifest.json', async (route) => {
+      const manifest = await (await route.fetch()).json();
+      delete manifest.photos[0].takenAt;
+      await route.fulfill({ json: manifest });
+    });
+    await page.goto(PAGES_URL);
+    await ready(page);
+    await key(page, 'toggle-panel').click();
+    expect(await rights(page).locator('p').first().innerText()).toBe('© Andrea Castagna');
+  });
+
+  test('with an address, pressing the key opens a message about the photograph in view', async ({ page }) => {
+    const problems = watchForErrors(page);
+    const address = 'prova@posta.example.com';
+    await page.route(PAGES_URL, async (route) => {
+      const response = await route.fetch();
+      const html = (await response.text()).replace(/(id="gallery-config">\s*\{)/, `$1"contact":${JSON.stringify(veil(address))},`);
+      await route.fulfill({ response, body: html });
+    });
+    await page.goto(PAGES_URL);
+    await ready(page);
+    // Nothing must open here: what counts is where the link leads at the end of the press.
+    const stay = () =>
+      page.evaluate(() => addEventListener('click', (event) => event.target.closest('[data-write]') && event.preventDefault()));
+    await stay();
+    const message = async (link) => {
+      const url = new URL(await link.getAttribute('href'));
+      return { to: url.protocol + url.pathname, subject: url.searchParams.get('subject'), body: url.searchParams.get('body') };
+    };
+
+    await key(page, 'toggle-panel').click();
+    expect(await page.content()).not.toContain(address);
+    await ask(page).click();
+    await expect(ask(page)).toHaveText(address);
+    expect(await message(ask(page))).toEqual({
+      to: `mailto:${address}`,
+      subject: 'Foto: Alba in quota',
+      body: `${PAGES_URL}#foto=alba-in-quota\n\n`,
+    });
+    // On the next photograph the same key asks for that one.
+    await page.keyboard.press('ArrowDown');
+    await expect(panel(page).locator('[data-p-title]')).toHaveText('Bosco quadrato');
+    await ask(page).click();
+    expect((await message(ask(page))).subject).toBe('Foto: Bosco quadrato');
+    // From the contact sheet the request is about no photograph in particular.
+    await panel(page).locator('[data-toggle-panel]').click();
+    await key(page, 'open-sheet').click();
+    await askAll(page).click();
+    expect(await message(askAll(page))).toEqual({ to: `mailto:${address}`, subject: 'Le tue fotografie', body: null });
+    // A script that presses keys does not get the address out of the page.
+    await page.reload();
+    await ready(page);
+    await stay();
+    await page.evaluate(() => document.querySelectorAll('[data-write]').forEach((link) => link.click()));
+    expect(await page.content()).not.toContain(address);
+    expect(problems).toEqual([]);
+  });
 });
 
 test.describe('failure modes', () => {

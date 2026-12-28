@@ -59,8 +59,9 @@ async function fingerprint(file) {
 /**
  * Writes one variant of the site into outDir.
  * mediaBaseUrl: absolute URL for the "ovh" variant, null for "pages" (images sit next to the page).
+ * contact: the address for requests as lib/contact.js prepares it; without it people are sent to the contacts of the site.
  */
-export async function buildSite({ outDir, variant, config, mediaBaseUrl, share, year }) {
+export async function buildSite({ outDir, variant, config, mediaBaseUrl, share, year, contact }) {
   const template = await readFile(path.join(SITE_DIR, 'index.template.html'), 'utf8');
   const strings = JSON.parse(await readFile(path.join(SITE_DIR, 'strings.json'), 'utf8'));
   const assetsDir = path.join(outDir, 'assets');
@@ -91,6 +92,7 @@ export async function buildSite({ outDir, variant, config, mediaBaseUrl, share, 
       // Relative for the self-contained copy, absolute when images live on another host.
       mediaBase: mediaBaseUrl ?? (toRoot || './'),
       tagLabels: config.tagLabels ?? {},
+      ...(contact && { contact }),
       strings: t,
     };
     const html = renderTemplate(template, {
@@ -112,6 +114,7 @@ export async function buildSite({ outDir, variant, config, mediaBaseUrl, share, 
       siteOrigin: origin,
       homeUrl: lang === 'it' ? `${origin}/` : `${origin}/en/`,
       privacyUrl: lang === 'it' ? `${origin}/privacy/` : `${origin}/en/privacy/`,
+      contactUrl: lang === 'it' ? `${origin}/#contact` : `${origin}/en/#contact`,
       assets: `${toRoot}assets/`,
       cssFile: css.name,
       themeFile: theme.name,

@@ -156,6 +156,11 @@
           </figure>
 
           <ul class="panel__tags" data-p-tags aria-label="{{tagsLabel}}"></ul>
+
+          <div class="panel__rights">
+            <p>© <span data-p-year></span> {{author}}</p>
+            <p>{{rightsPhoto}} <a class="key" href="{{contactUrl}}" data-write>{{rightsWrite}}</a></p>
+          </div>
         </aside>
 
         <p class="cue" data-cue aria-hidden="true">
@@ -188,7 +193,8 @@
 
         <footer class="sheet__foot">
           <div>
-            <p>© {{year}} {{author}}. {{footerRights}}</p>
+            <p>© {{year}} {{author}}. {{footerRights}} {{rightsNotice}}</p>
+            <p>{{rightsAsk}} <a class="key" href="{{contactUrl}}" data-write>{{rightsWrite}}</a></p>
             <p>{{footerNote}}</p>
           </div>
           <nav aria-label="{{footerNav}}">

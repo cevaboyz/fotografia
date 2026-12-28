@@ -1185,6 +1185,8 @@ function fillPanel(photo) {
   title.textContent = photo.title;
   setLang(title, photo.titleLang);
   $('[data-p-where]', el.panel).textContent = [photo.location, dateAndTime(photo.takenAt)].filter(Boolean).join(', ') || t.noPlaceDate;
+  // The year it was taken: Italian law asks for it, next to the name, on every copy of a photograph (L. 633/1941, art. 90).
+  $('[data-p-year]', el.panel).textContent = photo.takenAt ? dateParts(photo.takenAt).year : '';
   // A caption is optional: its line is there only when the photograph has one.
   const caption = $('[data-p-caption]', el.panel);
   caption.textContent = photo.caption;
@@ -1240,6 +1242,28 @@ function fillPanel(photo) {
     }),
   );
   if (held) ($('button', tags) ?? $('[data-toggle-panel]', el.panel)).focus({ preventScroll: true });
+}
+
+// ---------------------------------------------------------------- writing to the photographer
+
+// The address, put together from the numbers the page carries (scripts/lib/contact.js explains why).
+function address() {
+  const [first, ...codes] = config.contact;
+  let key = first;
+  return String.fromCharCode(...codes.map((code) => code ^ (key = (key * 31 + 7) & 0xff)));
+}
+
+// Until it is pressed, and always when the page carries no address, the link leads to the contacts of the site.
+// At the press it becomes a message with the photograph already in it, which the browser then opens as any link; the
+// address takes the place of the label, for those who have no mail program.
+function writeTo(event) {
+  const link = event.currentTarget;
+  if (!config.contact || !event.isTrusted) return;
+  const photo = el.panel.contains(link) ? current() : null;
+  const subject = photo ? fill(t.mailSubject, { title: photo.title }) : t.mailSubjectAll;
+  const body = photo ? `&body=${encodeURIComponent(`${location.origin}${location.pathname}${HASH_PREFIX}${photo.id}\n\n`)}` : '';
+  link.textContent = address();
+  link.href = `mailto:${address()}?subject=${encodeURIComponent(subject)}${body}`;
 }
 
 // Two drawings made from the numbers: how wide the lens saw, and how open it was.
@@ -1851,6 +1875,7 @@ function bind() {
     { capture: true, passive: true },
   );
   for (const button of $$('[data-toggle-panel]')) button.addEventListener('click', () => setPanel(!state.panel));
+  for (const link of $$('[data-write]')) link.addEventListener('click', writeTo);
   $('[data-toggle-clean]').addEventListener('click', () => setClean(true));
   $('[data-open-sheet]').addEventListener('click', () => openSheet());
   $('[data-close-sheet]').addEventListener('click', () => closeSheet());

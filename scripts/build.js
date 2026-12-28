@@ -8,6 +8,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadConfig, resolveMediaBaseUrl, ROOT } from './lib/config.js';
+import { contactFrom } from './lib/contact.js';
 import { presentExif } from './lib/exif.js';
 import { buildDerivatives, buildShareImage, publishedAt } from './lib/images.js';
 import { loadPhotos } from './lib/photos.js';
@@ -39,6 +40,7 @@ async function main() {
     options: { photos: { type: 'string' }, out: { type: 'string' }, 'media-base-url': { type: 'string' } },
   });
   const config = await loadConfig();
+  const contact = contactFrom();
   const photosDir = path.resolve(ROOT, values.photos ?? 'photos');
   const outRoot = path.resolve(ROOT, values.out || 'dist');
   const pagesDir = path.join(outRoot, 'site-pages');
@@ -91,10 +93,10 @@ async function main() {
   await writeFile(path.join(pagesDir, 'manifest.json'), JSON.stringify(manifest));
 
   const year = String(new Date().getFullYear());
-  await buildSite({ outDir: pagesDir, variant: 'pages', config, mediaBaseUrl: null, share: null, year });
+  await buildSite({ outDir: pagesDir, variant: 'pages', config, mediaBaseUrl: null, share: null, year, contact });
 
   if (mediaBaseUrl) {
-    await buildSite({ outDir: ovhDir, variant: 'ovh', config, mediaBaseUrl, share, year });
+    await buildSite({ outDir: ovhDir, variant: 'ovh', config, mediaBaseUrl, share, year, contact });
     const ovhBytes = await directorySize(ovhDir);
     console.log(`ovh     ${mb(ovhBytes)} in ${path.relative(ROOT, ovhDir)} (immagini da ${mediaBaseUrl})`);
     if (ovhBytes > config.budgets.ovhBytes) {

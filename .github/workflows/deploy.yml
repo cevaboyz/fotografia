@@ -49,10 +49,12 @@ jobs:
 
       # MEDIA_BASE_URL is optional: set the repository variable only if the images are
       # served from a custom domain instead of the default <user>.github.io/<repo>/.
+      # CONTACT_EMAIL is optional too: a secret, so that the address is not in the log of a public repository.
       - name: Build
         run: npm run build
         env:
           MEDIA_BASE_URL: ${{ vars.MEDIA_BASE_URL }}
+          CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
 
       # Photo-only pushes leave the skeleton untouched: no need to touch the personal site then.
       - name: Does the personal site need a new skeleton?
