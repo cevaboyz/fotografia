@@ -46,7 +46,7 @@ test('the pages carry the address as numbers, never in clear, and always the sam
   const contact = veil(ADDRESS);
   for (const html of await pages('con', contact)) {
     assert.deepEqual(carried(html), contact);
-    assert.ok(!html.includes('posta.example.com') && !html.includes('mailto:'));
+    assert.doesNotMatch(html, /prova\.foto|posta\.example|mailto:/);
   }
   // The same address gives the same page: otherwise every deploy would upload the site again.
   assert.deepEqual(veil(ADDRESS), contact);
