@@ -4,13 +4,19 @@
 # Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
 title:
   it: Gatto Comune
-  en: ""
+  en: Common cat
 alt:
-  it: fotografia di test
-  en: ""
+  it: Primo piano di un gatto tigrato dagli occhi verdi. Fotografia di Florinux,
+    da Wikimedia Commons
+  en: Close-up of a tabby cat with green eyes. Photograph by Florinux, from
+    Wikimedia Commons
 caption:
-  it: ""
-  en: ""
+  it: "«A-Cat» di Florinux, da Wikimedia Commons
+    (commons.wikimedia.org/wiki/File:A-Cat.jpg), licenza CC BY-SA 3.0
+    (creativecommons.org/licenses/by-sa/3.0). Ridimensionata. Foto di prova."
+  en: "“A-Cat” by Florinux, from Wikimedia Commons
+    (commons.wikimedia.org/wiki/File:A-Cat.jpg), licensed under CC BY-SA 3.0
+    (creativecommons.org/licenses/by-sa/3.0). Resized. Test photo."
 location: wikipedia
 tags:
   - animali
