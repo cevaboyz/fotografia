@@ -89,10 +89,11 @@ function gradient(w, h, [from, to], label) {
   );
 }
 
-export async function makeFixtures() {
-  const originals = path.join(FIXTURES, 'originals');
-  const photos = path.join(FIXTURES, 'photos');
-  await rm(FIXTURES, { recursive: true, force: true });
+/** Makes the photographs in a folder, which is emptied first: tests that run side by side need one each. */
+export async function makeFixtures(folder = FIXTURES) {
+  const originals = path.join(folder, 'originals');
+  const photos = path.join(folder, 'photos');
+  await rm(folder, { recursive: true, force: true });
   await mkdir(originals, { recursive: true });
   await mkdir(photos, { recursive: true });
 

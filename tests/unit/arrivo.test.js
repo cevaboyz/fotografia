@@ -23,10 +23,9 @@ let photos;
 let count = 0;
 
 before(async () => {
-  const fixtures = await makeFixtures();
-  originals = fixtures.originals;
   config = await loadConfig();
   tmp = await mkdtemp(path.join(os.tmpdir(), 'arrivo-'));
+  originals = (await makeFixtures(path.join(tmp, 'fixtures'))).originals;
 });
 after(() => rm(tmp, { recursive: true, force: true }));
 
