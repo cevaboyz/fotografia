@@ -41,6 +41,8 @@
       <!-- The heading of the page, for those who cannot see it: outside the finder, so that it is there under the
            contact sheet too. -->
       <h1 class="sr-only">{{heading}}</h1>
+      <!-- What the legend beside the key [?] shows, in words that fit a keyboard. The script reveals it with the photographs. -->
+      <p class="sr-only" data-help-text hidden>{{helpSpoken}}</p>
 
       <!-- The finder: one photograph per screen, the instrument around it. -->
       <div class="finder" id="mirino" data-finder>
@@ -101,7 +103,22 @@
             <button class="key" type="button" data-toggle-panel aria-expanded="false" aria-controls="dati">{{keyData}}</button>
           </nav>
 
-          <p class="hint" data-hint aria-hidden="true">{{hint}}</p>
+          <!-- How to move through the series: a legend that opens around its key. -->
+          <button class="key help" type="button" data-help aria-pressed="false" aria-label="{{helpLabel}}">?</button>
+          <dl class="tip" data-tip aria-hidden="true">
+            <div>
+              <dt><span class="tip__touch">{{helpTouch}}</span><span class="tip__mouse">{{helpMouse}}</span></dt>
+              <dd>{{helpMove}}</dd>
+            </div>
+            <div>
+              <dt>{{helpScale}}</dt>
+              <dd>{{helpJump}}</dd>
+            </div>
+            <div>
+              <dt><span class="tip__key">{{keySheet}}</span></dt>
+              <dd>{{helpSheet}}</dd>
+            </div>
+          </dl>
         </div>
 
         <aside class="panel" id="dati" data-panel aria-label="{{panelLabel}}" hidden>

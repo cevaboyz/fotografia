@@ -68,6 +68,13 @@ Pages entro 950 MB con avviso a 700 MB, cartella `photos/` entro 600 MB.
   della pagina. Le lettere `p`, `d` e `f` (provini, dati, solo foto) valgono solo quando la tastiera
   è su un elemento della galleria, cioè dopo Tab o un clic: una lettera battuta o dettata per errore
   a pagina appena aperta non fa nulla.
+- L'aiuto dice in tre righe come ci si muove: il gesto per cambiare foto (tocco o mouse e tastiera,
+  secondo il dispositivo), la scala a destra, che intanto si accende, e i provini. È aperto quando la
+  galleria si apre, se ne va al primo gesto e torna con il tasto `[?]`. Non copre mai la fotografia: sul
+  telefono prende per quel momento il posto del luogo e dei dati. Non scrive nulla sul dispositivo di
+  chi visita, quindi si ripresenta a ogni visita. Chi usa un lettore di schermo trova la stessa
+  spiegazione, in parole adatte alla tastiera, sotto il titolo della pagina, e la sente premendo `[?]`.
+  Con una sola fotografia, o con un tema che ne ha una sola, l'aiuto non c'è.
 - Mentre la serie scorre la pagina aggiorna solo il contatore: titolo, dati e nitidezza seguono quando
   la foto arriva. Il lavoro fatto durante lo scorrimento fa saltare un fotogramma ad alcuni browser.
 - I testi stanno in `site/strings.json`, in italiano e in inglese; i temi sono scritti come parole, o

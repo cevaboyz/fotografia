@@ -61,6 +61,7 @@
   --bar: 3.25rem; /* top bar */
   --gutter: 1.375rem; /* side margins: the brackets and the frame scale live here */
   --foot: 10.75rem; /* title, shooting data and the keys */
+  --rule: 5.25rem; /* from the bottom edge to the line above the shooting data, where the help key stands */
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
@@ -822,16 +823,12 @@ a {
   color: var(--muted);
   font-size: 0.8125rem;
   white-space: nowrap;
+  transition: opacity 0.2s linear;
 }
 
 .plate__meta > * {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* Until the first move the cue to scroll stands at the end of this row: a long place line stops short of it. */
-.finder:not(.has-moved) .plate__meta {
-  padding-right: 4rem;
 }
 
 .plate__retry {
@@ -846,12 +843,24 @@ a {
   bottom: calc(3.25rem + var(--safe-b));
   display: flex;
   gap: 0 1.125rem;
-  padding-top: 0.625rem;
-  border-top: 1px solid var(--line);
+  padding-top: 0.6875rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  line-height: 1.3125rem; /* fixed, so that the line above stands at --rule whatever the size of the type */
   white-space: nowrap;
   transition: opacity 0.2s linear;
+}
+
+/* The line above it stops short of the help key, which stands at its end. */
+.readout::before {
+  content: '';
+  position: absolute;
+  inset: 0 2.125rem auto 0;
+  border-top: 1px solid var(--line);
+}
+
+.finder.is-single .readout::before {
+  right: 0;
 }
 
 .readout.is-empty {
@@ -871,58 +880,112 @@ a {
   justify-content: space-between;
 }
 
-/* A quiet cue on arrival; it goes away at the first move. */
-.hint {
+/* How to move through the series. A key at the end of the line above the shooting data opens a small legend around
+   itself, where the place and the data are: they give way while it is open, the photograph never does. It is open
+   when the gallery opens, and leaves with the first gesture. */
+.help {
   position: absolute;
-  right: calc(var(--gutter) + var(--safe-r));
-  bottom: calc(6.5rem + var(--safe-b));
-  padding-right: 0.75rem;
-  color: var(--muted);
+  z-index: 1; /* over the legend that opens around it */
+  right: calc(var(--gutter) + var(--safe-r) - 0.3125rem); /* its bracket on the column, as the keys below */
+  bottom: calc(var(--rule) - 1.375rem + var(--safe-b));
+  min-width: 2.75rem;
+  text-align: right;
+  font-size: 0.8125rem;
+  transition: opacity 0.2s linear;
+}
+
+/* It reaches a little outside the column on both sides: its words stand under the title's, its frame clears the key. */
+.tip {
+  position: absolute;
+  left: calc(var(--gutter) + var(--safe-l) - 0.625rem);
+  right: calc(var(--gutter) + var(--safe-r) - 0.625rem);
+  bottom: calc(3.125rem + var(--safe-b));
+  display: grid;
+  padding: 0.4375rem 0.5625rem;
+  border: 1px solid var(--line);
+  background: var(--bg);
   font-size: 0.75rem;
-  line-height: 1.625;
-  animation: rise 0.6s var(--ease) 1.2s both;
-  transition: opacity 0.4s linear;
-}
-
-.hint::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  top: 0.1875rem;
-  width: 1px;
-  height: 0.875rem;
-  background: var(--accent);
-  transform-origin: top;
-  animation: cue 1.8s var(--ease) infinite;
-}
-
-@keyframes cue {
-  0% {
-    transform: scaleY(0);
-  }
-
-  55% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-
-  100% {
-    transform: scaleY(1);
-    opacity: 0;
-  }
-}
-
-.finder.has-moved .hint,
-.finder.has-panel .hint,
-.finder.is-scrubbing .hint {
+  line-height: 1.0625rem;
   opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s linear,
+    visibility 0s 0.2s;
+}
+
+/* "inherit", not "visible": when the instrument is put away, whatever is part of it goes too. */
+.finder.has-help .tip {
+  opacity: 1;
+  visibility: inherit;
+  transition: opacity 0.2s linear;
+}
+
+/* The gesture, and what it does. Where the legend is too narrow for the two side by side, one stands under the other. */
+.tip > div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 2ch;
+}
+
+.tip dt {
+  flex: none;
+  width: 17ch;
+}
+
+.tip dd {
+  flex: 1 0 14ch;
+  color: var(--muted);
+}
+
+.tip__key::before {
+  content: '[';
+  margin-right: 0.125rem;
+  color: var(--accent);
+}
+
+.tip__key::after {
+  content: ']';
+  margin-left: 0.125rem;
+  color: var(--accent);
+}
+
+.tip__mouse {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tip__touch {
+    display: none;
+  }
+
+  .tip__mouse {
+    display: inline;
+  }
+}
+
+.finder.has-help .plate__meta,
+.finder.has-help .readout,
+.finder.is-scrubbing .help {
+  opacity: 0;
+}
+
+/* "The scale" is this one: it lights up while the legend names it. */
+.finder.has-help .scale__ticks i {
+  background: var(--accent);
+}
+
+/* One photograph: nowhere to go, nothing to explain. */
+.finder.is-single .help {
+  display: none;
 }
 
 /* Arrival: the instrument switches on around the photograph. */
 .hud__top,
 .plate,
 .readout,
-.keys {
+.keys,
+.help,
+.tip {
   animation: rise 0.6s var(--ease) both;
 }
 
@@ -936,6 +999,11 @@ a {
 
 .keys {
   animation-delay: 0.4s;
+}
+
+.help,
+.tip {
+  animation-delay: 0.5s;
 }
 
 @keyframes rise {
@@ -979,7 +1047,7 @@ html.no-js .boot {
 .finder.is-failed .scale,
 .finder.is-failed .keys,
 .finder.is-failed .counter,
-.finder.is-failed .hint,
+.finder.is-failed .help,
 .finder.is-failed .readout,
 .finder.is-failed .brackets {
   display: none;
@@ -1073,7 +1141,8 @@ html.no-js .boot {
 
 .finder.has-panel .plate,
 .finder.has-panel .readout,
-.finder.has-panel .keys {
+.finder.has-panel .keys,
+.finder.has-panel .help {
   opacity: 0;
   visibility: hidden;
 }
@@ -1477,6 +1546,21 @@ html:not(.dark) .cell img {
   }
 }
 
+/* ---------------------------------------------------------------- upright tablets */
+
+/* The place and the data leave room at their right: the legend stands there, and nothing has to give way. */
+@media (min-width: 45rem) {
+  .tip {
+    left: auto;
+    width: 20rem;
+  }
+
+  .finder.has-help .plate__meta,
+  .finder.has-help .readout {
+    opacity: 1;
+  }
+}
+
 /* ---------------------------------------------------------------- narrow phones */
 
 @media (max-width: 22.99rem) {
@@ -1504,10 +1588,10 @@ html:not(.dark) .cell img {
 @media (max-height: 41rem) and (orientation: portrait) {
   :root {
     --foot: 10rem;
+    --rule: 5rem;
   }
 
-  .plate,
-  .hint {
+  .plate {
     bottom: calc(6.125rem + var(--safe-b));
   }
 
@@ -1530,7 +1614,12 @@ html:not(.dark) .cell img {
 
   .readout {
     bottom: calc(3.125rem + var(--safe-b));
-    padding-top: 0.5rem;
+    padding-top: 0.5625rem;
+  }
+
+  .tip {
+    padding-block: 0.3125rem;
+    line-height: 1rem;
   }
 }
 
@@ -1587,10 +1676,6 @@ html:not(.dark) .cell img {
     line-height: 1.15;
   }
 
-  .finder:not(.has-moved) .plate__meta {
-    padding-right: 0;
-  }
-
   .plate__title > *,
   .plate__meta,
   .plate__meta > * {
@@ -1609,9 +1694,12 @@ html:not(.dark) .cell img {
     flex-direction: column;
     align-items: flex-end;
     padding-top: 0;
-    border-top: 0;
     font-size: 0.8125rem;
     line-height: 1.5;
+  }
+
+  .readout::before {
+    display: none;
   }
 
   /* The words that stand for missing shooting data are longer than the column beside the photograph: let them wrap. */
@@ -1632,8 +1720,36 @@ html:not(.dark) .cell img {
     align-items: flex-end;
   }
 
-  .hint {
-    display: none;
+  /* The help key stands beside the logo and its legend under it, in the empty part of the title's column: here
+     nothing has to give way. */
+  .help {
+    left: calc(3.5rem + var(--safe-l));
+    right: auto;
+    top: calc(0.25rem + var(--safe-t));
+    bottom: auto;
+    text-align: left;
+  }
+
+  .tip {
+    left: calc(0.875rem + var(--safe-l));
+    right: auto;
+    top: calc(3rem + var(--safe-t));
+    bottom: auto;
+    width: 8rem;
+    gap: 0.25rem;
+    padding: 0.375rem;
+    font-size: 0.6875rem;
+    line-height: 0.9375rem;
+  }
+
+  /* The theme in use stands under the logo, too: the legend goes below it. */
+  .hud.has-filter .tip {
+    top: calc(5.75rem + var(--safe-t));
+  }
+
+  .finder.has-help .plate__meta,
+  .finder.has-help .readout {
+    opacity: 1;
   }
 
   /* Beside the photograph, not under it: there is no height to spare. The wide gutter of this layout is for
@@ -1743,11 +1859,33 @@ html:not(.dark) .cell img {
     font-size: 0.9375rem;
   }
 
-  .hint {
-    right: auto;
-    left: 50%;
-    bottom: 0.5rem;
-    transform: translateX(-50%);
+  /* In the corner, under the shooting data, where it stays whatever the shape of the photograph. */
+  .help {
+    right: calc(5rem - 0.3125rem);
+    bottom: 0;
+    font-size: 0.9375rem;
+  }
+
+  .tip {
+    left: auto;
+    right: 5rem;
+    bottom: 2.375rem;
+    width: max-content;
+    max-width: 26rem;
+    gap: 0.25rem;
+    padding: 0.625rem 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.21875rem;
+  }
+
+  /* Beside a portrait photograph the legend has the free column at its right, as wide as the title's at its left. */
+  .hud[data-shape='tall'] .tip {
+    max-width: calc(var(--side, 24rem) - 2.25rem);
+  }
+
+  /* It stands on the data, and only on them. */
+  .finder.has-help .readout {
+    opacity: 0;
   }
 
   .plate {
@@ -1766,10 +1904,6 @@ html:not(.dark) .cell img {
     font-size: var(--title-size, 3rem);
     line-height: 1.02;
     letter-spacing: -0.04em;
-  }
-
-  .finder:not(.has-moved) .plate__meta {
-    padding-right: 0;
   }
 
   .plate__title > * {
@@ -1792,8 +1926,13 @@ html:not(.dark) .cell img {
     flex-direction: column;
     align-items: flex-end;
     gap: 0.375rem;
-    padding-top: 0.875rem;
+    padding-top: 0.9375rem;
     font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+
+  .readout::before {
+    right: 0;
   }
 
   /* A landscape photograph takes the width: title and data share one line under it. */
@@ -2082,10 +2221,6 @@ html:not(.dark) .cell img {
 
   .photo img {
     transform: none;
-  }
-
-  .hint::after {
-    animation: none;
   }
 
   /* The loading line still waits before it shows: without the wait it would flash at every visit. */
