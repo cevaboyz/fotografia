@@ -110,8 +110,8 @@
     var night = o ? o.mode === 'dark' : s.night;
     root.classList.toggle('dark', night);
     root.dataset.themeSource = o ? 'manual' : 'auto';
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', night ? '#060914' : '#F3F0E7');
+    // The colour of the browser's bar is left to the page (app.js): its finder is a dark room at any hour,
+    // and only the contact sheet follows day and night.
   }
 
   api.toggle = function () {

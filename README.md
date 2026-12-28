@@ -9,13 +9,16 @@ photos/*.jpg + *.yml ──► GitHub Actions ──► GitHub Pages   immagini 
                               │
                               └──────────► sito personale  /fotografia/  (scheletro, nessuna immagine)
 
-visitatore ──► /fotografia/ ──► legge manifest.json da GitHub Pages ──► mostra griglia e schede
+visitatore ──► /fotografia/ ──► legge manifest.json da GitHub Pages ──► mostra mirino e provini
 ```
 
-- Su telefono una foto per riga a tutta larghezza con titolo e dati di scatto sotto; su schermi
-  grandi righe giustificate. Filtro per tema.
-- Visore a schermo intero sempre scuro: scorrimento con il dito, trascina in basso per chiudere,
-  tocco per nascondere i comandi, tastiera, link diretto a ogni foto, italiano e inglese.
+- La galleria si guarda come dal mirino di una fotocamera: una fotografia per schermata, lo strumento
+  intorno e mai sopra la foto. Si scorre con il dito, la rotella o le frecce; la scala sul bordo fa
+  correre lungo la serie. Ogni foto diventa nitida quando si ferma.
+- `[dati]` apre i dati di scatto con angolo di campo, apertura e istogramma; `[provini]` mostra tutte
+  le foto in una pagina, con i filtri per tema; `[solo foto]` toglie lo strumento.
+- Link diretto a ogni foto, italiano e inglese, tastiera, mirino sempre scuro e provini che seguono
+  il tema giorno/notte del sito.
 - Le immagini pubblicate non contengono metadati: i dati di scatto stanno in un file di testo accanto a ogni foto.
 - Cambiare host delle immagini richiede solo una variabile (`MEDIA_BASE_URL`).
 
@@ -32,17 +35,19 @@ npm run ingest -- /percorso/foto-esportata.jpg
 Poi si compilano titolo e testo alternativo nel file `.yml` creato in `photos/`, si fa commit e push
 su `main`: il resto è automatico. Dettagli in [docs/AGGIUNGERE-FOTO.md](docs/AGGIUNGERE-FOTO.md).
 
-| Comando               | Cosa fa                                                                      |
-| --------------------- | ---------------------------------------------------------------------------- |
-| `npm run ingest -- …` | Prepara una o più foto: ridimensiona, toglie i metadati, crea il file `.yml` |
-| `npm run validate`    | Controlla `photos/` (metadati, testi, dimensioni)                            |
-| `npm run build`       | Genera `dist/site-pages`; in CI anche `dist/site-ovh` (lo scheletro)         |
-| `npm run serve`       | Anteprima locale su http://127.0.0.1:4173/                                   |
-| `npm test`            | Test unitari e della pipeline                                                |
-| `npm run build:demo`  | Galleria di prova con immagini sintetiche, usata dai test nel browser        |
-| `npm run serve:demo`  | Anteprima locale della galleria di prova                                     |
-| `npm run test:e2e`    | Test nel browser (griglia, scheda, accessibilità, sicurezza)                 |
-| `npm run check`       | Tutti i controlli in sequenza, come in CI                                    |
+| Comando                 | Cosa fa                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| `npm run ingest -- …`   | Prepara una o più foto: ridimensiona, toglie i metadati, crea il file `.yml` |
+| `npm run validate`      | Controlla `photos/` (metadati, testi, dimensioni)                            |
+| `npm run build`         | Genera `dist/site-pages`; in CI anche `dist/site-ovh` (lo scheletro)         |
+| `npm run serve`         | Anteprima locale su http://127.0.0.1:4173/                                   |
+| `npm test`              | Test unitari e della pipeline                                                |
+| `npm run build:demo`    | Galleria di prova con immagini sintetiche, usata dai test nel browser        |
+| `npm run serve:demo`    | Anteprima locale della galleria di prova                                     |
+| `npm run test:e2e`      | Test nel browser (mirino, provini, accessibilità, sicurezza)                 |
+| `npm run check`         | Tutti i controlli in sequenza, come in CI                                    |
+| `npm run smoke`         | Verifica dall'esterno che la galleria pubblicata sia raggiungibile           |
+| `npm run smoke:browser` | Apre la galleria pubblicata in un browser e controlla che funzioni           |
 
 In locale `npm run build` non conosce l'indirizzo pubblico delle immagini e salta lo scheletro: per
 generarlo aggiungi `-- --media-base-url https://<utente>.github.io/<repository>/`.
