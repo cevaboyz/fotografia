@@ -3,6 +3,27 @@
 Lascia qui le foto: vengono ripulite, vanno nella [galleria](https://www.andreacastagna.info/fotografia/) e l'originale
 resta in questo repository, che è privato.
 
+## Cosa devi fare
+
+1. **Una volta sola:** [crea la chiave](#una-volta-sola) con cui questo repository scrive nella galleria. Finché non c'è le
+   foto aspettano qui, senza perdersi.
+2. **Per ogni foto:** [caricala con quattro righe](#caricare-una-foto): titolo, descrizione, luogo e temi.
+3. **Se ricevi una segnalazione:** apri il suo link e [completa quello che manca](#se-manca-qualcosa).
+
+## Come funziona
+
+Quando premi «Commit changes» parte tutto da solo:
+
+1. vengono lette le tue righe e si prepara una copia della foto: 3000 px sul lato lungo, senza GPS, numeri di serie e
+   altri metadati;
+2. se manca qualcosa, o hai chiesto di aspettare, la foto resta qui e ricevi una segnalazione; le altre vanno avanti;
+3. la copia e i suoi testi entrano nella galleria, che ricontrolla tutto e si aggiorna. Le foto già online non vengono
+   toccate;
+4. quando la foto è online ricevi un avviso con il link e i testi pubblicati, e l'originale passa nella cartella
+   `pubblicate`, con il nome che la foto ha nella galleria.
+
+Se vuoi seguirlo mentre lavora, è nella pagina [Actions](../../actions).
+
 ## Caricare una foto
 
 1. Apri **[Carica una foto](../../upload/main)** e trascina il file: un JPEG a piena risoluzione con i suoi metadati
@@ -78,11 +99,6 @@ quella dopo.
 
 Si fa nella galleria: nell'avviso di ogni foto c'è il link **Correggi i testi**, e
 [qui](https://github.com/cevaboyz/fotografia/blob/main/docs/AGGIUNGERE-FOTO.md#modificare) c'è come fare il resto.
-
-## Dove finiscono gli originali
-
-Nella cartella `pubblicate`, che nasce con la prima foto, con il nome che la foto ha nella galleria. Nella galleria
-pubblica va solo una versione ridotta a 3000 px, senza GPS, numeri di serie e altri metadati.
 
 ## Una volta sola
 
