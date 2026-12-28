@@ -66,16 +66,142 @@ async function ready(page, count = 5) {
   await expect.poll(async () => (await frameInView(page)).sharp).toBe(true);
 }
 
+/** Opens the gallery in the finder, on its first photograph: the plain address is the contact sheet. */
+async function openFirst(page, url = PAGES_URL, { id = 'alba-in-quota', count = 5 } = {}) {
+  await page.goto(`${url}#foto=${id}`);
+  await ready(page, count);
+}
+
+/** Waits until the page has started and shows the contact sheet. */
+async function onSheet(page, count = 5) {
+  await expect(page.locator('body')).not.toHaveClass(/is-booting/);
+  await expect(sheet(page)).toBeVisible();
+  await expect(cells(page)).toHaveCount(count);
+}
+
 // The same behaviour must hold for the self-contained copy and for the cross-origin skeleton.
 for (const [name, url] of [
   ['pages copy (same origin)', PAGES_URL],
   ['ovh skeleton (cross origin)', OVH_URL],
 ]) {
   test.describe(name, () => {
-    test('opens on the first photograph, sharp, with its data and no errors', async ({ page }) => {
+    test('opens on the contact sheet: every photograph at a glance, and nothing asked of the visitor', async ({ page }) => {
+      const problems = watchForErrors(page);
+      const files = [];
+      page.on('request', (request) => files.push(request.url()));
+      await page.goto(url);
+      await onSheet(page);
+      await expect(page.locator('[data-stats]')).toContainText('5 fotogrammi in 1 luogo');
+      await expect(cells(page).first().locator('button')).toHaveAttribute('aria-label', '01 Alba in quota: guarda nel mirino');
+      await expect
+        .poll(() =>
+          cells(page)
+            .last()
+            .locator('img')
+            .evaluate((img) => img.naturalWidth),
+        )
+        .toBeGreaterThan(1);
+      await expect(page).toHaveURL(url);
+      // The keyboard is where the browser puts it on a new page, and nothing of the finder can be reached.
+      expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+      expect(await sheet(page).evaluate((node) => node.scrollTop)).toBe(0);
+      await expect(page.locator('[data-finder]')).toHaveJSProperty('inert', true);
+      // There is nothing under it to go back to: Esc has nothing to close.
+      await page.keyboard.press('Escape');
+      await expect(sheet(page)).toBeVisible();
+      // The keys that scroll any page scroll this one, from the moment it opens.
+      await page.setViewportSize({ width: 390, height: 420 });
+      const scrolled = () => sheet(page).evaluate((node) => [node.scrollTop, node.scrollHeight - node.clientHeight].map(Math.round));
+      await page.keyboard.press('ArrowDown');
+      await expect.poll(async () => (await scrolled())[0]).toBe(40);
+      await page.keyboard.press('ArrowUp');
+      await expect.poll(async () => (await scrolled())[0]).toBe(0);
+      await page.keyboard.press('Space');
+      await expect.poll(async () => (await scrolled())[0]).toBe(368); // most of a screenful
+      await page.keyboard.press('Shift+Space');
+      await expect.poll(async () => (await scrolled())[0]).toBe(0);
+      await page.keyboard.press('PageDown');
+      await expect.poll(async () => (await scrolled())[0]).toBeGreaterThan(300);
+      await page.keyboard.press('End');
+      await expect.poll(async () => (await scrolled()).reduce((top, end) => end - top)).toBeLessThanOrEqual(1);
+      await page.keyboard.press('Home');
+      await expect.poll(async () => (await scrolled())[0]).toBe(0);
+      // Only what is on show has been asked for: the large files wait for a choice, also when the page changes size.
+      await page.waitForTimeout(500);
+      const images = files.filter((file) => /-\d+\.[^/]+$/.test(file));
+      expect(images.length).toBeGreaterThanOrEqual(5);
+      expect(images.filter((file) => !/-480\.[^/]+\.avif$/.test(file))).toEqual([]);
+      expect(problems).toEqual([]);
+    });
+
+    test('a photograph chosen on the opening sheet is a step forward: Back returns to the sheet, and from there leaves', async ({
+      page,
+    }) => {
       const problems = watchForErrors(page);
       await page.goto(url);
+      await onSheet(page);
+      await cells(page).nth(2).locator('button').click();
+      await expect(sheet(page)).toBeHidden();
       await ready(page);
+      await expect(title(page)).toHaveText('Lago verticale');
+      await expect(counter(page)).toHaveText('03');
+      await expect(page).toHaveURL(/#foto=lago-verticale$/);
+      await expect(page.locator('[data-live]')).toHaveText('Fotografia 3 di 5: Lago verticale');
+      await expect(page.locator('[data-reel]')).toBeFocused();
+      // The finder is seen for the first time: how to move is said now.
+      await expect(legend(page)).toBeVisible();
+      await page.keyboard.press('ArrowDown');
+      await expect(page).toHaveURL(/#foto=cresta-panoramica$/);
+
+      await page.goBack();
+      await onSheet(page);
+      await expect(page).toHaveURL(url);
+      await expect(cells(page).nth(3)).toHaveClass(/is-current/);
+      await expect(cells(page).nth(3).locator('button')).toBeFocused();
+      await page.goForward();
+      await expect(sheet(page)).toBeHidden();
+      await expect(title(page)).toHaveText('Cresta panoramica');
+      await expect(page).toHaveURL(/#foto=cresta-panoramica$/);
+      await expect(legend(page)).toBeHidden(); // once is enough
+
+      // The sheet opened over a photograph closes on it; a photograph chosen there takes its place in the history.
+      await key(page, 'open-sheet').click();
+      await expect(sheet(page)).toBeVisible();
+      await cells(page).nth(4).locator('button').click();
+      await expect(sheet(page)).toBeHidden();
+      await expect(page).toHaveURL(/#foto=nebbia-a-valle$/);
+      await expect(title(page)).toHaveText('Nebbia a valle');
+      await page.goBack();
+      await onSheet(page);
+      await expect(page).toHaveURL(url);
+      await page.goBack();
+      expect(page.url()).toBe('about:blank');
+      expect(problems).toEqual([]);
+    });
+
+    test('the key [mirino] opens the finder on the first photograph, and a theme chosen on the opening sheet stays on', async ({
+      page,
+    }) => {
+      await page.goto(url);
+      await onSheet(page);
+      await expect(page.locator('[data-close-sheet]')).toHaveText('mirino');
+      await page.locator('[data-close-sheet]').click();
+      await expect(sheet(page)).toBeHidden();
+      await expect(title(page)).toHaveText('Alba in quota');
+      await expect(page).toHaveURL(/#foto=alba-in-quota$/); // the plain address is the sheet, not the first photograph
+      await page.goBack();
+      await onSheet(page);
+      await page.locator('[data-tags] button[data-tag="montagna"]').click();
+      await page.locator('[data-strip] > li:not(.is-dim) button').nth(1).click();
+      await expect(sheet(page)).toBeHidden();
+      await expect(title(page)).toHaveText('Cresta panoramica');
+      await expect(total(page)).toHaveText('03');
+      await expect(page.locator('[data-filter-clear]')).toHaveText('montagna');
+    });
+
+    test('a link to a photograph opens on it, sharp, with its data and no errors', async ({ page }) => {
+      const problems = watchForErrors(page);
+      await openFirst(page, url);
       await expect(title(page)).toHaveText('Alba in quota');
       await expect(place(page)).toHaveText('Valle di prova, 12\u00a0ottobre\u00a02026');
       await expect(counter(page)).toHaveText('01');
@@ -89,15 +215,13 @@ for (const [name, url] of [
       expect(await first.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
       await expect(first).toHaveAttribute('alt', 'Immagine di prova: alba in quota');
       await expect(first).not.toHaveAttribute('lang'); // Italian texts on the Italian page need no mark
-      // A visitor who has not moved keeps a clean address.
-      await expect(page).toHaveURL(url);
+      await expect(page).toHaveURL(`${url}#foto=alba-in-quota`);
       expect(problems).toEqual([]);
     });
 
     test('moves one photograph per key press, and the address follows the photograph', async ({ page }) => {
       const problems = watchForErrors(page);
-      await page.goto(url);
-      await ready(page);
+      await openFirst(page, url);
       await page.locator('[data-reel]').focus();
       await page.keyboard.press('ArrowDown');
       await expect(counter(page)).toHaveText('02');
@@ -119,8 +243,7 @@ for (const [name, url] of [
 
     test('the data panel shows shooting data, the caption as plain text and the themes', async ({ page }) => {
       const problems = watchForErrors(page);
-      await page.goto(url);
-      await ready(page);
+      await openFirst(page, url);
       await key(page, 'toggle-panel').click();
       await expect(panel(page)).toBeVisible();
       await expect(panel(page).locator('[data-p-title]')).toHaveText('Alba in quota');
@@ -151,8 +274,7 @@ for (const [name, url] of [
 
     test('contact sheet: themes filter the series, a chosen frame opens in the finder, Back closes the sheet', async ({ page }) => {
       const problems = watchForErrors(page);
-      await page.goto(url);
-      await ready(page);
+      await openFirst(page, url);
       await key(page, 'open-sheet').click();
       await expect(sheet(page)).toBeVisible();
       await expect(cells(page)).toHaveCount(5);
@@ -195,7 +317,7 @@ for (const [name, url] of [
       expect(problems).toEqual([]);
     });
 
-    test('a direct link opens the right photograph, and a stale one falls back to the first', async ({ page }) => {
+    test('a direct link opens the right photograph, and a stale one the contact sheet', async ({ page }) => {
       await page.goto(`${url}#foto=lago-verticale`);
       await ready(page);
       await expect(title(page)).toHaveText('Lago verticale');
@@ -218,18 +340,22 @@ for (const [name, url] of [
       await expect(page).toHaveURL(/#foto=nebbia-a-valle$/);
       await expect(title(page)).toHaveText('Nebbia a valle');
 
-      // A stale link as the address a page is opened with: the first photograph, and a plain address.
+      // A stale link as the address a page is opened with: the contact sheet, and a plain address.
       const fresh = await page.context().newPage();
       await fresh.goto(`${url}#foto=non-esiste`);
-      await ready(fresh);
-      await expect(title(fresh)).toHaveText('Alba in quota');
+      await onSheet(fresh);
       await expect(fresh).toHaveURL(url);
+      // The same over the sheet: it stays.
+      await fresh.evaluate(() => {
+        location.hash = '#foto=non-esiste';
+      });
+      await expect(fresh).toHaveURL(url);
+      await onSheet(fresh);
     });
 
     test('Forward reopens the contact sheet on the photograph in view, not on the one it was first opened from', async ({ page }) => {
       const problems = watchForErrors(page);
-      await page.goto(url);
-      await ready(page);
+      await openFirst(page, url);
       await page.locator('[data-reel]').focus();
       await page.keyboard.press('ArrowDown');
       await expect(page).toHaveURL(/#foto=bosco-quadrato$/);
@@ -257,8 +383,7 @@ for (const [name, url] of [
 
     test('a link opened while the contact sheet is up closes it on the photograph it names', async ({ page }) => {
       const problems = watchForErrors(page);
-      await page.goto(url);
-      await ready(page);
+      await openFirst(page, url);
       await key(page, 'open-sheet').click();
       await expect(sheet(page)).toBeVisible();
       await page.evaluate(() => {
@@ -275,7 +400,7 @@ for (const [name, url] of [
       await page.goBack();
       await expect(sheet(page)).toBeHidden();
       await expect(title(page)).toHaveText('Alba in quota');
-      await expect(page).toHaveURL(url);
+      await expect(page).toHaveURL(/#foto=alba-in-quota$/);
       expect(problems).toEqual([]);
     });
 
@@ -296,22 +421,32 @@ for (const [name, url] of [
       await expect.poll(() => page.evaluate(() => history.state)).toBeNull();
     });
 
-    test('a link opened over the gallery can be taken back: the plain address is the first photograph', async ({ page }) => {
+    test('a link opened over the opening sheet can be taken back: the plain address is the sheet', async ({ page }) => {
       await page.goto(url);
-      await ready(page);
+      await onSheet(page);
       await page.evaluate(() => {
         location.hash = '#foto=cresta-panoramica';
       });
+      await expect(sheet(page)).toBeHidden();
       await expect(title(page)).toHaveText('Cresta panoramica');
       await expect(counter(page)).toHaveText('04');
       await page.goBack();
-      await expect(title(page)).toHaveText('Alba in quota');
-      await expect(counter(page)).toHaveText('01');
-      await expect.poll(async () => (await frameInView(page)).index).toBe(0);
+      await onSheet(page);
       await expect(page).toHaveURL(url);
       await page.goForward();
+      await expect(sheet(page)).toBeHidden();
       await expect(title(page)).toHaveText('Cresta panoramica');
+      await expect.poll(async () => (await frameInView(page)).index).toBe(3);
       await expect(page).toHaveURL(/#foto=cresta-panoramica$/);
+      // The other way round: the plain address opened over a photograph shows the sheet.
+      await page.evaluate(() => {
+        location.hash = '';
+      });
+      await onSheet(page);
+      await expect(cells(page).nth(3)).toHaveClass(/is-current/);
+      await page.goBack();
+      await expect(sheet(page)).toBeHidden();
+      await expect(title(page)).toHaveText('Cresta panoramica');
     });
 
     test('the finder is dark at any hour; the contact sheet follows the day and night of the site and remembers it', async ({ page }) => {
@@ -321,8 +456,7 @@ for (const [name, url] of [
           sessionStorage.setItem('seeded', '1');
         }
       });
-      await page.goto(url);
-      await ready(page);
+      await openFirst(page, url);
       const html = page.locator('html');
       await expect(html).not.toHaveClass(/\bdark\b/);
       expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(6, 9, 20)');
@@ -346,14 +480,16 @@ for (const [name, url] of [
 
     test('english page: english labels and dates, italian texts where a photograph has no english', async ({ page }) => {
       const problems = watchForErrors(page);
-      await page.goto(url);
-      await ready(page);
+      await openFirst(page, url);
       await key(page, 'open-sheet').click();
       await page.locator('.sheet__foot a[hreflang="en"]').click();
       await expect(page).toHaveURL(`${url}en/`);
-      await ready(page);
+      await onSheet(page);
       await expect(page.locator('h1')).toHaveText('Photography');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await expect(page.locator('[data-close-sheet]')).toHaveText('viewfinder');
+      await cells(page).first().locator('button').click();
+      await ready(page);
       await expect(key(page, 'open-sheet')).toHaveText('contact sheet');
       await expect(title(page)).toHaveText('Sunrise up high');
       await expect(page.locator('[data-title]')).not.toHaveAttribute('lang');
@@ -387,6 +523,10 @@ for (const [name, url] of [
           localStorage.setItem('theme-override', JSON.stringify({ mode, until: Date.now() + 3600000 }));
         }, theme);
         await page.goto(url);
+        await onSheet(page);
+        await expect(cells(page).last().locator('img')).toHaveJSProperty('complete', true);
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        await cells(page).first().locator('button').click();
         await ready(page);
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
         await key(page, 'toggle-panel').click();
@@ -419,8 +559,7 @@ test.describe('layout and gestures', () => {
 
   test('the instrument stands around the photograph, never over it', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' }); // measure where things end up, not a move in progress
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     for (const press of [null, 'ArrowDown', 'ArrowDown', 'ArrowDown']) {
       if (press) {
         await page.locator('[data-reel]').focus();
@@ -448,8 +587,7 @@ test.describe('layout and gestures', () => {
 
   test('controls are large enough for a finger', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'touch layout');
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     for (const selector of ['.keys [data-open-sheet]', '.keys [data-toggle-clean]', '.keys [data-toggle-panel]', '[data-help]']) {
       const box = await page.locator(selector).boundingBox();
       expect(box.height, selector).toBeGreaterThanOrEqual(44);
@@ -468,8 +606,7 @@ test.describe('layout and gestures', () => {
 
   test('a flick of the thumb moves one photograph, and a tap leaves the photograph alone on the screen', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'touch gestures');
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     await flick(page, 1);
     await expect(counter(page)).toHaveText('02');
     await expect(title(page)).toHaveText('Bosco quadrato');
@@ -488,13 +625,12 @@ test.describe('layout and gestures', () => {
     await expect(page.locator('.keys')).toBeVisible();
   });
 
-  test('the help is open on arrival, says the gestures of the device in hand, and leaves with the first of them', async ({
+  test('the help is open when the finder is first seen, says the gestures of the device in hand, and leaves with the first of them', async ({
     page,
     isMobile,
   }) => {
     const problems = watchForErrors(page);
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     await expect(legend(page)).toBeVisible();
     await expect(helpKey(page)).toHaveAttribute('aria-pressed', 'true');
     const said = await legend(page)
@@ -505,7 +641,7 @@ test.describe('layout and gestures', () => {
     await expect(key(page, 'open-sheet')).toHaveText(said[2]);
     // On arrival nobody asked for it: a screen reader hears the photograph, and finds the help under the heading.
     await expect(page.locator('[data-live]')).toHaveText('Fotografia 1 di 5: Alba in quota');
-    await expect(page.locator('h1 + [data-help-text]')).toHaveText(/^Come si naviga: il tasto «provini» /);
+    await expect(page.locator('h1 + [data-help-text]')).toHaveText(/^Come si naviga: i provini mostrano tutte le fotografie/);
     await expect(page.locator('[data-help-text]')).not.toHaveAttribute('hidden');
     // The marks it speaks of are the lit ones. The data give way to it on every screen of this test, the place only
     // on a phone.
@@ -539,8 +675,7 @@ test.describe('layout and gestures', () => {
     page,
     isMobile,
   }) => {
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     const words = await page.locator('[data-help-text]').textContent();
     const live = page.locator('[data-live]');
     // The very first press closes the legend, which is open. Whoever cannot see it does not know that: they pressed
@@ -591,8 +726,7 @@ test.describe('layout and gestures', () => {
   });
 
   test('the key drawn in the legend works like the key it names', async ({ page, isMobile }) => {
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     await expect(legend(page)).toBeVisible();
     const at = await middle(page.locator('[data-tip-key]'));
     await pressAt(page, at, isMobile);
@@ -610,8 +744,7 @@ test.describe('layout and gestures', () => {
 
   test('a swipe can start on the help key and on its legend: it moves the series, as anywhere else', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'touch gestures');
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     // With the help open, as on arrival: from the key itself.
     let at = await middle(helpKey(page));
     await flick(page, 1, at);
@@ -710,8 +843,7 @@ test.describe('layout and gestures', () => {
   });
 
   test('where there is one photograph there is nowhere to go: no help', async ({ page }) => {
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     await key(page, 'open-sheet').click();
     await page.locator('[data-tags] button[data-tag="lago"]').click();
     await page.locator('[data-strip] > li:not(.is-dim) button').click();
@@ -724,13 +856,29 @@ test.describe('layout and gestures', () => {
     await expect(helpKey(page)).toBeVisible();
     await expect(page.locator('[data-help-text]')).not.toHaveAttribute('hidden');
 
+    // Whoever begins from a theme with one photograph has not seen the legend yet: it comes with the first finder that
+    // has somewhere to go. (Without the animated passage: the finder is there, whole, as soon as it is seen.)
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`${PAGES_URL}?tema`);
+    await onSheet(page);
+    await page.locator('[data-tags] button[data-tag="lago"]').click();
+    await page.locator('[data-strip] > li:not(.is-dim) button').click();
+    await expect(sheet(page)).toBeHidden();
+    await ready(page, 1);
+    await expect(legend(page)).toBeHidden();
+    await page.goBack();
+    await onSheet(page);
+    await page.locator('[data-tags] button[data-tag=""]').click();
+    await cells(page).first().locator('button').click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(legend(page)).toBeVisible();
+
     await page.route('**/manifest.json', async (route) => {
       const response = await route.fetch();
       const manifest = await response.json();
       await route.fulfill({ response, json: { ...manifest, count: 1, photos: manifest.photos.slice(0, 1) } });
     });
-    await page.goto(`${PAGES_URL}?una`);
-    await ready(page, 1);
+    await openFirst(page, `${PAGES_URL}?una`, { count: 1 });
     await expect(helpKey(page)).toBeHidden();
     await expect(legend(page)).toBeHidden();
     await expect(page.locator('[data-help-text]')).toHaveAttribute('hidden');
@@ -776,6 +924,137 @@ test.describe('layout and gestures', () => {
     expect(await page.locator('[data-scale-mark]').evaluate((mark) => parseFloat(mark.style.top))).toBeCloseTo(view.index * 25, 3);
   });
 
+  test('the sheet opened before the reel has settled marks the photograph its address names', async ({ page }) => {
+    await openFirst(page);
+    await page.locator('[data-reel]').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(counter(page)).toHaveText('02'); // in view already, and the address still names the first
+    await page.keyboard.press('p');
+    await expect(sheet(page)).toBeVisible();
+    await expect(cells(page).nth(1)).toHaveClass(/is-current/);
+    await expect(page).toHaveURL(/#foto=bosco-quadrato$/);
+  });
+
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    test(`the instrument speaks of the photograph in view, whatever themes were tried on the sheet (motion: ${reducedMotion})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      const itsOwn = async () => {
+        await expect(sheet(page)).toBeHidden();
+        await expect(title(page)).toHaveText('Bosco quadrato');
+        await expect(counter(page)).toHaveText('02');
+        await expect(total(page)).toHaveText('05');
+        await expect(page.locator('[data-read="focal"] .roll__cur')).toHaveText('33\u00a0mm');
+        await expect(page.locator('[data-scale]')).toHaveAttribute('aria-valuetext', 'Fotografia 2 di 5: Bosco quadrato');
+        await expect(page).toHaveURL(/#foto=bosco-quadrato$/);
+      };
+      await openFirst(page, PAGES_URL, { id: 'bosco-quadrato' });
+      await itsOwn();
+      // A theme it does not belong to, then all of them again; and the same photograph is chosen.
+      await key(page, 'open-sheet').click();
+      await page.locator('[data-tags] button[data-tag="montagna"]').click();
+      await expect(cells(page).first()).toHaveClass(/is-current/);
+      await page.locator('[data-tags] button[data-tag=""]').click();
+      await cells(page).nth(1).locator('button').click();
+      await itsOwn();
+      // Chosen while the theme leaves it dimmed: the theme is dropped.
+      await key(page, 'open-sheet').click();
+      await page.locator('[data-tags] button[data-tag="montagna"]').click();
+      await expect(cells(page).nth(1)).toHaveClass(/is-dim/);
+      await cells(page).nth(1).locator('button').click();
+      await itsOwn();
+    });
+  }
+
+  test('a double click on a thumbnail is one choice: the photograph opens with its instrument and the legend', async ({ page }) => {
+    // Without the animated passage the second press reaches the page, on whatever has come up under it.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const [i, name] of ['Alba in quota', 'Bosco quadrato', 'Lago verticale', 'Cresta panoramica', 'Nebbia a valle'].entries()) {
+      await page.goto(`${PAGES_URL}?${i}`);
+      await onSheet(page);
+      await cells(page).nth(i).locator('button').dblclick();
+      await expect(sheet(page)).toBeHidden();
+      await expect(title(page)).toHaveText(name);
+      await page.waitForTimeout(100);
+      await expect(page.locator('[data-finder]')).not.toHaveClass(/is-clean/);
+      await expect(legend(page)).toBeVisible();
+    }
+    // A press that comes later is meant.
+    await ready(page);
+    await page.waitForTimeout(600);
+    const { photo } = await frameInView(page);
+    await page.mouse.click((photo.left + photo.right) / 2, (photo.top + photo.bottom) / 2);
+    await expect(page.locator('[data-finder]')).toHaveClass(/is-clean/);
+  });
+
+  test('a passage the browser has already shown, as after a swipe back, is not played again', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(PopStateEvent.prototype, 'hasUAVisualTransition', { get: () => window.swiped === true });
+      const start = Document.prototype.startViewTransition;
+      window.passages = 0;
+      Document.prototype.startViewTransition = function (...args) {
+        window.passages += 1;
+        return start.apply(this, args);
+      };
+    });
+    await page.goto(PAGES_URL);
+    await onSheet(page);
+    await cells(page).nth(1).locator('button').click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.locator('[data-reel]')).toBeFocused();
+    expect(await page.evaluate(() => window.passages)).toBe(1);
+    await page.evaluate(() => {
+      window.swiped = true;
+      window.entrances = 0;
+      new MutationObserver(([{ target }]) => {
+        if (target.classList.contains('is-opening')) window.entrances += 1;
+      }).observe(document.querySelector('[data-sheet]'), { attributeFilter: ['class'] });
+    });
+    await page.goBack();
+    await onSheet(page);
+    // Neither the passage nor the thumbnails coming in one by one.
+    expect(await page.evaluate(() => [window.passages, window.entrances])).toEqual([1, 0]);
+    // The next passage, which only the page can show, is shown.
+    await cells(page).nth(1).locator('button').click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(title(page)).toHaveText('Bosco quadrato');
+    expect(await page.evaluate(() => window.passages)).toBe(2);
+  });
+
+  test('while its file is on the way a chosen photograph keeps its thumbnail, and has its blurred preview back after', async ({ page }) => {
+    await page.route(/-(?!480\.)\d+\.[^/]+$/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.continue();
+    });
+    await page.goto(PAGES_URL);
+    await onSheet(page);
+    const thumb = cells(page).nth(3).locator('img');
+    await expect.poll(() => thumb.evaluate((img) => img.complete && img.naturalWidth)).toBeGreaterThan(1);
+    await cells(page).nth(3).locator('button').click();
+    await expect(sheet(page)).toBeHidden();
+    const box = frames(page).nth(3).locator('.photo');
+    const behind = () => box.evaluate((node) => [...node.style.backgroundImage.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1]));
+    const [first, second] = await behind();
+    expect(first).toBe(await thumb.evaluate((img) => img.currentSrc));
+    expect(second).toMatch(/^data:image\//);
+    await ready(page);
+    await expect.poll(behind).toEqual([second]);
+  });
+
+  test('with the text much enlarged the keys of the contact sheet stay on the screen, in both languages', async ({ page }) => {
+    // What a page 240 pixels wide shows is what a common phone shows with everything half as big again.
+    await page.setViewportSize({ width: 240, height: 560 });
+    for (const path of ['', 'en/']) {
+      await page.goto(`${PAGES_URL}${path}`);
+      await onSheet(page);
+      expect(await sheet(page).evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+      const last = await page.locator('[data-close-sheet]').boundingBox();
+      expect(last.x).toBeGreaterThanOrEqual(0);
+      expect(last.x + last.width).toBeLessThanOrEqual(240);
+    }
+  });
+
   test('a long title beside a portrait photograph stays on the screen, clear of the logo', async ({ page, isMobile }) => {
     test.skip(isMobile, 'the title stands beside the photograph on wide screens only');
     await page.setViewportSize({ width: 1024, height: 600 });
@@ -785,8 +1064,7 @@ test.describe('layout and gestures', () => {
     await page.route('**/manifest.json', (route) =>
       route.fulfill({ json: { schema: 1, photos: [tall] }, headers: { 'access-control-allow-origin': '*' } }),
     );
-    await page.goto(OVH_URL);
-    await ready(page, 1);
+    await openFirst(page, OVH_URL, { id: tall.id, count: 1 });
     await expect(page.locator('[data-hud]')).toHaveAttribute('data-shape', 'tall');
     const box = await page.locator('[data-title]').boundingBox();
     const logo = await page.locator('.hud__top .logo').boundingBox();
@@ -796,8 +1074,7 @@ test.describe('layout and gestures', () => {
 
   test('with reduced motion the data panel still leaves the photograph whole', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     await key(page, 'toggle-panel').click();
     await expect(panel(page)).toBeVisible();
     const { photo } = await frameInView(page);
@@ -808,8 +1085,7 @@ test.describe('layout and gestures', () => {
   });
 
   test('the keyboard reaches everything and focus is never lost', async ({ page }) => {
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     // With the keyboard nowhere on the page, as when it opens, a letter is not a command: the arrows are.
     for (const letter of ['p', 'd', 'f']) await page.keyboard.press(letter);
     await page.keyboard.press('ArrowDown');
@@ -851,6 +1127,39 @@ test.describe('layout and gestures', () => {
   });
 });
 
+test('while the photographs are on their way the page has already the colour of what it opens on', async ({ page }) => {
+  await page.route('**/manifest.json', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  const dark = 'rgb(6, 9, 20)';
+  const table = 'rgb(243, 240, 231)';
+  for (const [mode, address, colour] of [
+    ['light', '', table],
+    ['dark', '', dark],
+    ['light', '#foto=lago-verticale', dark],
+  ]) {
+    await page.goto(PAGES_URL);
+    await page.evaluate((mode) => localStorage.setItem('theme-override', JSON.stringify({ mode, until: Date.now() + 3600000 })), mode);
+    await page.goto(`${PAGES_URL}?${mode}${address.length}${address}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toHaveClass(/is-booting/);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), `${mode} ${address}`).toBe(colour);
+    // The shade around the photograph belongs to the finder: on the light table it would be a dark stain.
+    await expect(page.locator('.ambient')).toBeVisible({ visible: colour === dark });
+    if (address) await ready(page);
+    else await onSheet(page);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), `${mode} ${address}`).toBe(colour);
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', colour === table ? '#f3f0e7' : '#060914');
+  }
+  // Reloaded on a sheet opened over a photograph, by day: the light table, again from the first moment.
+  await key(page, 'open-sheet').click();
+  await expect(sheet(page)).toBeVisible();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('body')).toHaveClass(/is-booting/);
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(table);
+  await onSheet(page);
+});
+
 test('a photograph published a moment ago is there at once: the list is asked again at every visit', async ({ page }) => {
   // Seen from the page: with requests intercepted, as they are here, the browser has no cache to be tested.
   await page.addInitScript(() => {
@@ -862,7 +1171,7 @@ test('a photograph published a moment ago is there at once: the list is asked ag
     };
   });
   await page.goto(PAGES_URL);
-  await ready(page);
+  await onSheet(page);
   expect(await page.evaluate(() => window.asked)).toEqual([['manifest.json', 'no-cache']]);
 });
 
@@ -872,8 +1181,7 @@ test.describe('whose photographs they are', () => {
   const askAll = (page) => page.locator('.sheet__foot [data-write]');
 
   test('each photograph names its author and its year, and says how to ask for it, in both languages', async ({ page }) => {
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     await key(page, 'toggle-panel').click();
     await expect(rights(page)).toHaveText(/^\s*© 2026 Andrea Castagna\s+Per usarla o avere l'originale, scrivimi\s*$/);
     await expect(ask(page)).toHaveAttribute('href', `${site.origin}/#contact`);
@@ -888,8 +1196,7 @@ test.describe('whose photographs they are', () => {
       delete manifest.photos[0].takenAt;
       await route.fulfill({ json: manifest });
     });
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     await key(page, 'toggle-panel').click();
     expect(await rights(page).locator('p').first().innerText()).toBe('© Andrea Castagna');
   });
@@ -902,8 +1209,7 @@ test.describe('whose photographs they are', () => {
       const html = (await response.text()).replace(/(id="gallery-config">\s*\{)/, `$1"contact":${JSON.stringify(veil(address))},`);
       await route.fulfill({ response, body: html });
     });
-    await page.goto(PAGES_URL);
-    await ready(page);
+    await openFirst(page);
     // Nothing must open here: what counts is where the link leads at the end of the press.
     const stay = () =>
       page.evaluate(() => addEventListener('click', (event) => event.target.closest('[data-write]') && event.preventDefault()));
@@ -946,8 +1252,11 @@ test.describe('failure modes', () => {
   test('shows a message and a working retry when the manifest is unreachable', async ({ page }) => {
     let fail = true;
     await page.route('**/manifest.json', (route) => (fail ? route.abort() : route.continue()));
+    // By day the page begins as a light table: the message, which is in the finder, needs its dark room back.
+    await page.addInitScript(() => localStorage.setItem('theme-override', JSON.stringify({ mode: 'light', until: Date.now() + 3600000 })));
     await page.goto(OVH_URL);
     await expect(title(page)).toHaveText('Le fotografie non si caricano');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(6, 9, 20)');
     await expect(place(page)).toHaveText('Controlla la connessione e riprova.');
     await expect(page.locator('.keys')).toBeHidden();
     await expect(helpKey(page)).toBeHidden();
@@ -955,8 +1264,21 @@ test.describe('failure modes', () => {
     await expect(page.locator('[data-help-text]')).toHaveAttribute('hidden');
     fail = false;
     await page.locator('[data-retry]').click();
-    await ready(page);
-    await expect(title(page)).toHaveText('Alba in quota');
+    await onSheet(page);
+  });
+
+  test('a page that cannot be drawn says so, instead of leaving a contact sheet that does not work', async ({ page }) => {
+    // Something unexpected, after the sheet has been put on show.
+    await page.addInitScript(() => {
+      Element.prototype.scrollTo = () => {
+        throw new Error('a fault, for the test');
+      };
+    });
+    await page.goto(PAGES_URL);
+    await expect(title(page)).toHaveText('Le fotografie non si caricano');
+    await expect(title(page)).toBeInViewport();
+    await expect(sheet(page)).toBeHidden();
+    await page.locator('[data-retry]').click({ trial: true });
   });
 
   test('shows the empty state for a manifest without photos', async ({ page }) => {
@@ -971,7 +1293,7 @@ test.describe('failure modes', () => {
   test('a photograph whose file does not arrive says so and can be asked for again', async ({ page }) => {
     let fail = true;
     await page.route(/\/media\/alba-in-quota\//, (route) => (fail ? route.abort() : route.continue()));
-    await page.goto(PAGES_URL);
+    await page.goto(`${PAGES_URL}#foto=alba-in-quota`);
     await expect(frames(page)).toHaveCount(5);
     const notice = frames(page).first().locator('.photo__missing');
     await expect(notice).toBeVisible({ timeout: 15000 });
@@ -988,10 +1310,7 @@ test.describe('failure modes', () => {
     let fail = true;
     await page.route(/-480\.[^/]+$/, (route) => (fail ? route.abort() : route.continue()));
     await page.goto(PAGES_URL);
-    await expect(frames(page)).toHaveCount(5);
-    await page.locator('[data-reel]').focus();
-    await page.keyboard.press('p');
-    await expect(sheet(page)).toBeVisible();
+    await onSheet(page);
     const thumbs = () =>
       page.evaluate(() => [...document.querySelectorAll('[data-strip] img')].map((img) => (img.complete ? img.naturalWidth : -1)));
     // Each failed file gives way at once to a blank (1 px) over the blurred preview: never the browser's mark.
@@ -999,7 +1318,9 @@ test.describe('failure modes', () => {
     await page.waitForTimeout(1800); // the second try, behind the blank, fails too: nothing changes
     expect(await thumbs()).toEqual([1, 1, 1, 1, 1]);
     fail = false;
-    await page.keyboard.press('Escape');
+    await page.locator('[data-close-sheet]').click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.locator('[data-reel]')).toBeFocused();
     await page.keyboard.press('p');
     await expect(sheet(page)).toBeVisible();
     await expect.poll(async () => (await thumbs()).every((width) => width > 1)).toBe(true);
@@ -1024,7 +1345,7 @@ test.describe('failure modes', () => {
     if (first.at < 500) expect(first.shown).toBe(false);
     // A slow load is told the photographs are on their way.
     await expect.poll(async () => (await line()).shown, { intervals: [100] }).toBe(true);
-    await ready(page);
+    await onSheet(page);
     await expect(page.locator('.boot')).toBeHidden();
   });
 
@@ -1039,12 +1360,10 @@ test.describe('failure modes', () => {
     await page.route('**/manifest.json', (route) =>
       route.fulfill({ json: { schema: 1, photos: [bare, good.photos[1], twin] }, headers: { 'access-control-allow-origin': '*' } }),
     );
-    await page.goto(`${OVH_URL}en/`);
-    await ready(page, 2); // the second entry with an id already taken is dropped
+    await openFirst(page, `${OVH_URL}en/`, { count: 2 }); // the second entry with an id already taken is dropped
     await expect(page.locator('[data-readout]')).toHaveText('no shooting data');
     await expect(place(page)).toHaveText('Valle di prova'); // no "45  2026"
-    await page.goto(OVH_URL);
-    await ready(page, 2);
+    await openFirst(page, OVH_URL, { count: 2 });
     await expect(page.locator('[data-readout]')).toHaveText('senza dati di scatto');
     await key(page, 'open-sheet').click();
     await expect(page.locator('[data-stats]')).toHaveText(
@@ -1056,8 +1375,7 @@ test.describe('failure modes', () => {
   test('a stale link on a path with a doubled slash still opens the gallery', async ({ page }) => {
     const problems = watchForErrors(page);
     await page.goto(`${PAGES_URL}/x/#foto=non-esiste`);
-    await ready(page);
-    await expect(title(page)).toHaveText('Alba in quota');
+    await onSheet(page);
     expect(new URL(page.url()).hash).toBe('');
     expect(problems).toEqual([]);
   });
@@ -1084,8 +1402,7 @@ test.describe('failure modes', () => {
         headers: { 'access-control-allow-origin': '*' },
       }),
     );
-    await page.goto(OVH_URL);
-    await ready(page, 2); // the malformed entry and the one on a foreign host are dropped
+    await openFirst(page, OVH_URL, { id: 'evil', count: 2 }); // the malformed entry and the one on a foreign host are dropped
     await expect(title(page)).toHaveText('<img src=x onerror="window.__pwned=1">');
     await key(page, 'toggle-panel').click();
     await expect(panel(page).locator('[data-p-caption]')).toHaveText('<script>window.__pwned=1</script>');

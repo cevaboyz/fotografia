@@ -110,7 +110,7 @@
     var night = o ? o.mode === 'dark' : s.night;
     root.classList.toggle('dark', night);
     root.dataset.themeSource = o ? 'manual' : 'auto';
-    // The colour of the browser's bar is left to the page (app.js): its finder is a dark room at any hour,
+    // The colour of the page and of the browser's bar is left to app.js: its finder is a dark room at any hour,
     // and only the contact sheet follows day and night.
   }
 
@@ -131,4 +131,8 @@
   root.classList.remove('no-js');
   root.classList.add('js');
   apply();
+  // The page is about to open on the contact sheet (app.js decides the same way): by day its first paint is already the
+  // light table, instead of a dark page that turns light.
+  var sheet = location.hash.indexOf('#foto=') !== 0 || Boolean(history.state && history.state.sheet);
+  root.classList.toggle('is-table', sheet && !api.isNight());
 })();

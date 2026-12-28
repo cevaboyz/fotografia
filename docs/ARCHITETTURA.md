@@ -21,8 +21,8 @@
    - `dist/site-pages/`: copia completa pubblicata su GitHub Pages. Serve le immagini e funziona da
      anteprima; ha `noindex` perché è un duplicato.
    - `dist/site-ovh/fotografia/`: lo scheletro per il sito personale, con l'URL assoluto delle immagini.
-3. `site/assets/app.js` (nel browser): scarica il manifest e disegna il mirino (una fotografia per
-   schermata), il pannello dei dati e i provini con i filtri per tema.
+3. `site/assets/app.js` (nel browser): scarica il manifest e disegna i provini con i filtri per tema,
+   il mirino (una fotografia per schermata) e il pannello dei dati.
 
 ## Repository di arrivo
 
@@ -90,19 +90,22 @@ Pages entro 950 MB con avviso a 700 MB, cartella `photos/` entro 600 MB.
 
 ## Interfaccia
 
-- L'indirizzo segue la fotografia nel mirino (`#foto=<nome>`), così si può copiare e mandare. Viene
-  riscritto sul posto: scorrere la serie non allunga la cronologia. L'indirizzo senza `#foto=` è
-  quello della prima fotografia.
-- I provini aggiungono una voce alla cronologia: Indietro li chiude, Avanti li riapre sulla
+- La galleria si apre sui provini, con tutte le fotografie: il loro indirizzo è quello senza `#foto=`.
+  Quella che si sceglie si apre nel mirino, e Indietro torna ai provini. All'apertura si caricano solo
+  le miniature: i file grandi si chiedono quando si sceglie una fotografia.
+- L'indirizzo segue la fotografia nel mirino (`#foto=<nome>`), così si può copiare e mandare: chi lo
+  apre arriva su quella fotografia. Viene riscritto sul posto: scorrere la serie non allunga la
+  cronologia.
+- Dal mirino, `[provini]` aggiunge una voce alla cronologia: Indietro li chiude, Avanti li riapre sulla
   fotografia in vista. Ricaricando la pagina con i provini aperti, i provini restano aperti. Un link
   a una fotografia aperto mentre i provini sono aperti li chiude su quella fotografia.
-- Tastiera: frecce, Pag su e Pag giù, Inizio, Fine e Spazio scorrono la serie da qualunque punto
-  della pagina. Le lettere `p`, `d` e `f` (provini, dati, solo foto) valgono solo quando la tastiera
+- Tastiera: nel mirino frecce, Pag su e Pag giù, Inizio, Fine e Spazio scorrono la serie da qualunque
+  punto della pagina; sui provini scorrono la pagina. Le lettere `p`, `d` e `f` (provini, dati, solo foto) valgono solo quando la tastiera
   è su un elemento della galleria, cioè dopo Tab o un clic: una lettera battuta o dettata per errore
   a pagina appena aperta non fa nulla.
 - L'aiuto dice in tre righe come ci si muove: il gesto per cambiare foto (tocco o mouse e tastiera,
-  secondo il dispositivo), la scala a destra, che intanto si accende, e i provini. È aperto quando la
-  galleria si apre, se ne va al primo gesto e torna con il tasto `[?]`. Non copre mai la fotografia: sul
+  secondo il dispositivo), la scala a destra, che intanto si accende, e i provini. È aperto la prima
+  volta che si vede il mirino, se ne va al primo gesto e torna con il tasto `[?]`. Non copre mai la fotografia: sul
   telefono prende per quel momento il posto del luogo e dei dati. Non scrive nulla sul dispositivo di
   chi visita, quindi si ripresenta a ogni visita. Con una sola fotografia, o con un tema che ne ha una
   sola, non c'è.

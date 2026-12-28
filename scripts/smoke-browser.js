@@ -1,6 +1,7 @@
 // Opens the published gallery in a real browser, the way a visitor does. scripts/smoke.js proves that the
-// files are reachable; this proves that the page works with them: photographs appear, the first one turns sharp,
-// a key press moves on, and the console stays clean (a file the Content-Security-Policy refuses shows up there).
+// files are reachable; this proves that the page works with them: the contact sheet shows every photograph, the one
+// that is chosen turns sharp, a key press moves on, and the console stays clean (a file the Content-Security-Policy
+// refuses shows up there).
 //   node scripts/smoke-browser.js
 // MEDIA_BASE_URL / GITHUB_REPOSITORY select the image host (same rules as the build).
 // CHECK_SITE=true also opens the page on the personal site, in both languages.
@@ -24,6 +25,15 @@ async function attempt(label, check) {
       console.log(`riprovo ${label} (${error.message.split('\n')[0]})`);
       await sleep(10000 * i);
     }
+  }
+}
+
+/** Waits for something to be true on the page. When the time is up, the error says in words what did not happen. */
+async function until(page, missing, check) {
+  try {
+    await page.waitForFunction(check, null, { timeout: WAIT_MS });
+  } catch (error) {
+    throw error.name === 'TimeoutError' ? new Error(`dopo ${WAIT_MS / 1000} secondi ${missing}`) : error;
   }
 }
 
@@ -51,20 +61,20 @@ async function visit(browser, url, { lang, own }) {
   try {
     const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: WAIT_MS });
     if (!response?.ok()) throw new Error(`HTTP ${response?.status()} per ${url}`);
-    // The page has started and the photograph in view has arrived.
-    await page.waitForFunction(
+    // The page has started, and the first photograph of the contact sheet has arrived. (Wider than one pixel: a file
+    // that does not arrive gives way to a blank of that size.)
+    await until(
+      page,
+      'i provini non mostrano la prima fotografia',
       () =>
         !document.body.classList.contains('is-booting') &&
-        (document.querySelector('[data-reel] > li.is-sharp') || document.querySelector('.is-failed')),
-      null,
-      { timeout: WAIT_MS },
+        (document.querySelector('[data-strip] img')?.naturalWidth > 1 || document.querySelector('.is-failed')),
     );
     const seen = await page.evaluate(() => ({
       failed: Boolean(document.querySelector('.is-failed')),
       retry: document.querySelector('[data-retry]')?.hidden === false,
       lang: document.documentElement.lang,
-      frames: document.querySelectorAll('[data-reel] > li').length,
-      decoded: document.querySelector('[data-reel] > li.is-sharp img')?.naturalWidth ?? 0,
+      cells: document.querySelectorAll('[data-strip] > li').length,
       title: document.querySelector('[data-title]')?.textContent ?? '',
     }));
     if (seen.lang !== lang) throw new Error(`lingua della pagina: ${seen.lang}, attesa: ${lang}`);
@@ -78,14 +88,18 @@ async function visit(browser, url, { lang, own }) {
     }
     if (seen.failed) throw new Error(`la pagina dice che le fotografie non si caricano ("${seen.title}")`);
     if (photos == null) throw new Error('la pagina non ha ricevuto un manifest leggibile');
-    if (seen.frames !== photos) throw new Error(`${seen.frames} fotografie nella pagina, ${photos} nel manifest`);
-    if (!(seen.decoded > 0)) throw new Error('la prima fotografia non è stata decodificata');
+    if (seen.cells !== photos) throw new Error(`${seen.cells} fotografie nella pagina, ${photos} nel manifest`);
+    // Chosen on the sheet, a photograph opens in the finder and turns sharp.
+    await page.locator('[data-strip] > li button').first().click();
+    await until(page, 'la fotografia scelta non è nitida', () => document.querySelector('[data-reel] > li.is-sharp img')?.naturalWidth > 0);
     if (photos > 1) {
       await page.locator('[data-reel]').focus();
       await page.keyboard.press('ArrowDown');
-      await page.waitForFunction(() => document.querySelector('[data-count-now] .roll__cur')?.textContent === '02', null, {
-        timeout: WAIT_MS,
-      });
+      await until(
+        page,
+        'la freccia non ha portato alla seconda fotografia',
+        () => document.querySelector('[data-count-now] .roll__cur')?.textContent === '02',
+      );
     }
     if (problems.length) throw new Error(`errori nella console: ${problems.slice(0, 3).join(' | ')}`);
     return photos;

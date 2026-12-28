@@ -1040,6 +1040,15 @@ body.is-booting .boot {
   display: grid;
 }
 
+/* By day the page opens on a light table: its muted ink, as on the contact sheet, and not the shade of the finder. */
+html.is-table .boot {
+  color: #4f534d;
+}
+
+html.is-table body.is-booting .ambient {
+  display: none;
+}
+
 /* Without scripts nothing is on its way: the page says so in its own words (see .noscript). */
 html.no-js .boot {
   display: none;
@@ -1457,6 +1466,10 @@ html:not(.dark) .sheet {
   cursor: zoom-in;
 }
 
+.cell picture {
+  display: block;
+}
+
 .cell img {
   display: block;
   width: 100%;
@@ -1581,6 +1594,17 @@ html:not(.dark) .cell img {
   .sheet__top .crumb,
   .hud.has-filter .crumb {
     display: none;
+  }
+}
+
+/* With the text much enlarged the keys of the contact sheet go to a second line instead of off the screen. The row then
+   scrolls away with the page: standing still it would cover too much of it. */
+@media (max-width: 18.5rem) {
+  .sheet__top {
+    position: static;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--bar);
   }
 }
 
@@ -2237,8 +2261,10 @@ html:not(.dark) .cell img {
 
   .sheet__stats {
     flex: 1 1 18rem;
+    max-width: 38rem;
     margin: 0 0 0 auto;
     text-align: right;
+    text-wrap: pretty;
     font-size: 0.9375rem;
   }
 

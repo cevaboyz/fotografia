@@ -1,5 +1,6 @@
-// Gallery front end, "Visore": the gallery as the viewfinder of a camera. One photograph per screen in a reel
-// that snaps, the instrument around the photograph and never over it, a data panel and a contact sheet.
+// Gallery front end, "Visore": the gallery as the viewfinder of a camera. It opens on the contact sheet, every
+// photograph at a glance; the one a visitor chooses opens in the finder. One photograph per screen in a reel that
+// snaps, the instrument around the photograph and never over it, a data panel.
 // No framework and no build step: one ES module that reads the manifest produced by scripts/build.js.
 //
 // Everything that comes from the manifest is written with textContent or through the CSSOM, never as HTML,
@@ -315,7 +316,6 @@ function buildFrame(photo) {
   const frame = node('li', `frame frame--${photo.ratio < 1 ? 'tall' : 'wide'}`);
   const stage = node('div', 'frame__stage');
   const box = node('div', 'photo');
-  if (photo.lqip) box.style.backgroundImage = `url("${photo.lqip}")`;
   const picture = node('picture');
   const img = node('img');
   img.alt = photo.alt || photo.title;
@@ -324,6 +324,8 @@ function buildFrame(photo) {
   img.draggable = false;
   img.addEventListener('load', () => {
     frame.classList.add('is-loaded');
+    // The thumbnail that was standing in for the file goes when the file has faded in over it.
+    if (photo.standIn) setTimeout(() => backdrop(photo), 400);
     // A file that had been given up for missing has arrived after all: the connection is back, the visitor asked
     // again, or the browser chose another size after a turn of the phone.
     if (frame.classList.contains('is-missing')) found(photo);
@@ -339,7 +341,19 @@ function buildFrame(photo) {
   stage.append(box);
   frame.append(stage);
   Object.assign(photo, { frame, stage, box, picture, img, shown: { w: 0, h: 0 }, sourced: false });
+  backdrop(photo);
   return frame;
+}
+
+// What a frame shows while its file is on its way or out of focus: the tiny blurred preview. Over it, for a photograph
+// that has just been chosen on the contact sheet, the thumbnail it was chosen from: what the visitor has seen clearly
+// does not turn into a blur while the file arrives.
+function backdrop(photo, thumb = '') {
+  photo.standIn = Boolean(thumb);
+  photo.box.style.backgroundImage = [thumb, photo.lqip]
+    .filter(Boolean)
+    .map((url) => `url("${url}")`)
+    .join(', ');
 }
 
 function setSources(photo) {
@@ -501,10 +515,14 @@ function layout(place = false) {
       placed = true;
     }
   }
-  loadAround(state.index);
-  // The instrument turns to the frame in view when the reel has just been put on it or is resting on it;
-  // if the reel is on its way, it will when the reel arrives.
-  if (placed || !state.moving) arrive();
+  // Under the contact sheet nobody is looking at the finder: its files are not asked for, and the instrument turns to
+  // the photograph when the sheet closes on it.
+  if (state.view === 'mirino') {
+    loadAround(state.index);
+    // The instrument turns to the frame in view when the reel has just been put on it or is resting on it;
+    // if the reel is on its way, it will when the reel arrives.
+    if (placed || !state.moving) arrive();
+  }
   placeBrackets(state.shown, el.brackets.classList.contains('is-seeking') ? seekMargin() : REST);
   shapeHud();
 }
@@ -778,8 +796,9 @@ function bringHome() {
 
 // Has the reel stopped? Asked a moment after its last news, and again until the answer is sure.
 function settle() {
-  // A finger resting on the glass has not finished: wait for it to lift.
-  if (state.touching) return;
+  // A finger resting on the glass has not finished: wait for it to lift. And under the contact sheet nobody is looking:
+  // the reel is put in its place when the sheet closes. (On a phone the page changes height all the time.)
+  if (state.touching || state.view !== 'mirino') return;
   // On a busy page the news from the reel comes late and in bunches, and a quiet moment is not yet rest.
   // Rest is the same position seen twice, a moment apart.
   const top = el.reel.scrollTop;
@@ -1093,9 +1112,17 @@ function bindScale() {
 
 // ---------------------------------------------------------------- how to move through the series
 
-// A small legend of the gestures, around its key [?]. It is open when the gallery opens and leaves with the first
-// thing the visitor does, so nobody has to close it; the key brings it back. It never covers the photograph, and
+// A small legend of the gestures, around its key [?]. It is open the first time the finder is seen and leaves with the
+// first thing the visitor does, so nobody has to close it; the key brings it back. It never covers the photograph, and
 // nothing about it is remembered on the visitor's device. With one photograph there is nowhere to go: no legend.
+let greeted = false; // the legend has had its moment in this visit
+
+function greet() {
+  if (greeted || state.set.length < 2) return;
+  greeted = true;
+  setHelp(true);
+}
+
 function setHelp(on) {
   if (on === state.help || (on && state.set.length < 2)) return;
   state.help = on;
@@ -1413,6 +1440,14 @@ function buildSheet() {
       button.type = 'button';
       // The name starts with the number the eye sees under the frame, so that voice control can call it.
       button.setAttribute('aria-label', fill(t.look, { n: pad(i + 1), title: photo.title }));
+      // The lighter format first: these are the files every visit begins with.
+      const picture = node('picture');
+      if (photo.avif.length) {
+        const source = node('source');
+        source.type = 'image/avif';
+        source.srcset = photo.avif[0].url;
+        picture.append(source);
+      }
       const thumb = node('img');
       thumb.alt = '';
       thumb.loading = 'lazy';
@@ -1421,8 +1456,9 @@ function buildSheet() {
       thumb.height = photo.height;
       if (photo.lqip) thumb.style.backgroundImage = `url("${photo.lqip}")`;
       thumb.addEventListener('error', () => thumbFailed(photo));
+      picture.append(thumb);
       thumb.src = photo.plain[0].url;
-      button.append(thumb, node('span', 'cell__n', pad(i + 1)));
+      button.append(picture, node('span', 'cell__n', pad(i + 1)));
       button.addEventListener('click', () => pickFromSheet(photo));
       cell.append(button);
       Object.assign(photo, { cell, thumb });
@@ -1440,6 +1476,7 @@ function thumbFailed(photo) {
   if (photo.thumbMissing) return;
   // The blank goes in at once, so that the mark is never seen, and the file is asked for once more behind it.
   photo.thumbMissing = true;
+  photo.thumb.previousSibling?.remove(); // from here on the plain file: the blank, and then the one asked for again
   photo.thumb.src = BLANK;
   photo.thumbTries = (photo.thumbTries ?? 0) + 1;
   if (photo.thumbTries < 3) setTimeout(() => askThumb(photo), 1500);
@@ -1528,6 +1565,7 @@ function markCell() {
 // Move between the two views carrying the photograph across, where the browser can.
 // "update" changes the page; "after" runs when the new view is fully there.
 let changing = null; // a view change that was asked for and has not reached the page yet
+let carried = false; // the browser itself has just shown the passage (a swipe back from the edge of the screen)
 
 function swapView(update, from, to, after) {
   const plainly = () => {
@@ -1539,7 +1577,7 @@ function swapView(update, from, to, after) {
     changing.then(plainly);
     return;
   }
-  if (!document.startViewTransition || reduced.matches) {
+  if (carried || !document.startViewTransition || reduced.matches) {
     plainly();
     return;
   }
@@ -1584,8 +1622,12 @@ function openSheet(tag, fromHistory = false) {
   setHelp(false);
   // Back closes the sheet, as it closes any page the visitor opened: the sheet gets its own entry in the history.
   // (Opened by Forward, it already has one. Opened again while the step back from the last one is still on its
-  // way, it gets its entry when that step has been made: see landed.)
-  if (!fromHistory && !leaving) pushSheet();
+  // way, it gets its entry when that step has been made: see landed.) The reel may still be on its way to a photograph
+  // the address does not name yet: both entries name the one in view.
+  if (!fromHistory && !leaving) {
+    nameInAddress();
+    pushSheet();
+  }
   if (typeof tag === 'string' && tag !== state.filter) setFilter(tag);
   if (state.clean) setClean(false);
   const photo = current();
@@ -1593,7 +1635,7 @@ function openSheet(tag, fromHistory = false) {
   swapView(
     () => {
       el.sheet.hidden = false;
-      el.sheet.classList.add('is-opening');
+      if (!carried) el.sheet.classList.add('is-opening');
       el.finder.inert = true;
       document.body.dataset.view = 'provini';
       paintChrome();
@@ -1612,9 +1654,13 @@ function openSheet(tag, fromHistory = false) {
   );
 }
 
+let closedAt = -Infinity; // when the contact sheet last gave way to the finder
+
 function closeSheet(photo = current(), fromHistory = false) {
   if (state.view !== 'provini') return;
   state.view = 'mirino';
+  // From the sheet the gallery opens with, a photograph is a step forward: Back returns to the sheet.
+  if (!fromHistory && atHome() && !leaving) pushPhoto(photo);
   // The entry the sheet added to the history goes with it. (Closed by Back, it is gone already; and if a step back
   // is already on its way, that is the one.)
   if (!fromHistory && history.state?.sheet && !leaving) {
@@ -1627,6 +1673,7 @@ function closeSheet(photo = current(), fromHistory = false) {
   }
   swapView(
     () => {
+      closedAt = performance.now();
       el.sheet.hidden = true;
       el.finder.inert = false;
       document.body.dataset.view = 'mirino';
@@ -1636,14 +1683,55 @@ function closeSheet(photo = current(), fromHistory = false) {
       // asked to close it: they say the frame the finder opens on.
       roll(el.countNow, pad(state.index + 1));
       placeMark(state.index);
-      // The photograph arrives already sharp when its file is here: the visitor has just chosen it.
+      // The photograph arrives already sharp when its file is here: the visitor has just chosen it. When it is not,
+      // the thumbnail stands in for it. (Wider than one pixel: that is the blank of a thumbnail that did not arrive.)
+      const { frame, thumb } = photo;
+      if (!frame.classList.contains('is-loaded') && thumb.complete && thumb.naturalWidth > 1) backdrop(photo, thumb.currentSrc);
+      // Themes tried on the sheet write into the instrument. On the photograph it was already on, it would not turn to
+      // it again by itself: it is given back its own words and data.
+      const same = state.shown === photo;
       layout(true);
+      if (same) renderHud();
       el.reel.focus({ preventScroll: true });
     },
     photo.thumb,
     photo.box,
-    rest,
+    () => {
+      rest();
+      if (state.view === 'mirino') greet();
+    },
   );
+}
+
+// The gallery opens here: every photograph at a glance. Nothing is asked of the visitor, so the keyboard stays where the
+// browser puts it on a new page and nothing is scrolled.
+function land() {
+  state.view = 'provini';
+  markCell();
+  el.finder.inert = true;
+  el.sheet.hidden = false;
+  el.sheet.classList.add('is-opening');
+  document.body.dataset.view = 'provini';
+  paintChrome();
+  setTimeout(() => el.sheet.classList.remove('is-opening'), 1000);
+}
+
+// The sheet scrolls inside the page. With the keyboard nowhere on it, as when the gallery opens, the browser finds nothing
+// to scroll: the keys that scroll any page are passed on to the sheet. (From one of its keys the browser does it alone.)
+function scrollSheet(event) {
+  const screenful = Math.round(el.sheet.clientHeight * 0.875);
+  const ways = {
+    ArrowDown: 40,
+    ArrowUp: -40,
+    PageDown: screenful,
+    PageUp: -screenful,
+    ' ': event.shiftKey ? -screenful : screenful,
+    Home: -el.sheet.scrollHeight,
+    End: el.sheet.scrollHeight,
+  };
+  if (!Object.hasOwn(ways, event.key)) return;
+  event.preventDefault();
+  el.sheet.scrollBy({ top: ways[event.key], behavior: reduced.matches ? 'instant' : 'smooth' });
 }
 
 function pickFromSheet(photo) {
@@ -1655,19 +1743,22 @@ function pickFromSheet(photo) {
 
 // ---------------------------------------------------------------- the address of a photograph
 
-// A photograph has an address (#foto=<id>): the page opens on it, and the address follows the photograph in view
-// as soon as the visitor leaves the first one, so that it can be copied and sent. It is rewritten in place: moving
-// through forty photographs must not need forty presses of Back. The plain address is the one the gallery opens
-// with, and stands for the first photograph.
+// The plain address is the contact sheet. A photograph has an address of its own (#foto=<id>): the page opens on it,
+// and the address follows the photograph in view, so that it can be copied and sent. It is rewritten in place: moving
+// through forty photographs must not need forty presses of Back.
 //
-// The contact sheet has an entry of its own in the history, so that Back closes it. Its address is the one of the
-// entry it was opened from: what makes it the entry of the sheet is its state.
+// Chosen on the sheet the gallery opens with, a photograph is a new entry in the history, and Back returns to the
+// sheet. Opened over a photograph, the sheet has an entry of its own, so that Back closes it. Its address is the one
+// of the entry it was opened from: what makes it the entry of the sheet is its state.
 
 let leaving = false; // the page has asked the history to step back from the entry of the sheet
 let seenHash = location.hash; // the fragment as the page last saw or wrote it: a step that changes it is news
 
 // No decoding: valid ids are plain [a-z0-9-], anything else simply matches no photograph.
 const hashId = () => (location.hash.startsWith(HASH_PREFIX) ? location.hash.slice(HASH_PREFIX.length) : null);
+
+// The browser is on the entry of the sheet the gallery opens with, not on that of a sheet opened over a photograph.
+const atHome = () => hashId() == null && !history.state?.sheet;
 
 function setAddress(url) {
   try {
@@ -1682,13 +1773,20 @@ function setAddress(url) {
 // as the name of another site.
 const dropHash = () => setAddress(location.href.split('#')[0]);
 
-// The address of the entry the browser is on names the photograph in view. A visitor who has not left the first
-// photograph keeps the plain address they came with.
+// The address of the entry the browser is on names the photograph in view.
 function nameInAddress() {
   const photo = current();
-  if (!photo) return;
-  if ((!hashId() && photo === state.photos[0]) || hashId() === photo.id) return;
-  setAddress(`${HASH_PREFIX}${photo.id}`);
+  if (photo && hashId() !== photo.id) setAddress(`${HASH_PREFIX}${photo.id}`);
+}
+
+// A photograph chosen on the opening sheet: an entry of its own, after the one of the sheet.
+function pushPhoto(photo) {
+  try {
+    history.pushState(null, '', `${HASH_PREFIX}${photo.id}`);
+  } catch {
+    // A frame that may not touch its history: the photograph opens all the same.
+  }
+  seenHash = location.hash;
 }
 
 // Called when the reel comes to rest.
@@ -1699,33 +1797,31 @@ function writeHash() {
   nameInAddress();
 }
 
-// The browser is on an entry of the finder whose address is news to the page (a link opened over the gallery,
-// Back or Forward between two addresses): the page shows the photograph that address names.
+// The browser is on an entry whose address is news to the page (a link opened over the gallery, Back or Forward
+// between two addresses): the page shows what that address names, a photograph or the contact sheet.
 function readHash() {
   if (!state.set.length) return;
   const id = hashId();
-  let photo = current(); // a fragment that is not the address of a photograph leaves the reel where it is
-  if (id != null) {
-    photo = state.photos.find((item) => item.id === id);
-    if (!photo) {
-      // A stale or mistyped link: the photograph in view stays, and the address goes back to naming it.
-      photo = current();
-      dropHash();
-      nameInAddress();
-    }
-  } else if (!location.hash) {
-    photo = state.photos[0];
+  if (id == null) {
+    openSheet(undefined, true); // what does not name a photograph is the address of the sheet
+    return;
+  }
+  const photo = state.photos.find((item) => item.id === id);
+  if (!photo) {
+    // A stale or mistyped link: what is in view stays, and the address goes back to naming it.
+    dropHash();
+    if (state.view === 'mirino') nameInAddress();
+    return;
   }
   // A link must work even when its photograph is outside the theme in use.
   if (!state.set.includes(photo)) setFilter('');
-  // Such an entry has no sheet: a link opened while the sheet was up closes it on the photograph it names.
+  // Such an entry has no sheet: opened while the sheet was up, it closes it on the photograph it names.
   if (state.view === 'provini') closeSheet(photo, true);
   else if (photo !== current()) jump(state.set.indexOf(photo));
 }
 
 function bindHistory() {
-  // A step in the history, and also a link opened over the gallery: the browser reports both this way.
-  addEventListener('popstate', () => {
+  const stepped = () => {
     const moved = location.hash !== seenHash;
     seenHash = location.hash;
     if (leaving) {
@@ -1744,6 +1840,12 @@ function bindHistory() {
     } else if (moved) {
       readHash();
     }
+  };
+  // A step in the history, and also a link opened over the gallery: the browser reports both this way.
+  addEventListener('popstate', (event) => {
+    carried = event.hasUAVisualTransition === true;
+    stepped();
+    carried = false;
   });
   // Where a link opened over the gallery is reported only as a change of fragment. Otherwise the step has been
   // dealt with above, and the fragment is as the page left it.
@@ -1848,6 +1950,7 @@ function bind() {
   // through to the reel (see the style sheet), and a swipe can start on them. A tap is still a tap on what is drawn
   // there: the key of the help, or the key of the contact sheet that the legend shows.
   let legendUp = false; // the legend was open when the last press began
+  const justClosed = () => performance.now() - closedAt < 600; // the contact sheet has just given way to the finder
   const isOn = (element, { clientX: x, clientY: y }, slack = 0) => {
     const { left, right, top, bottom, width } = element.getBoundingClientRect();
     return width > 0 && x >= left && x <= right && y >= top - slack && y <= bottom + slack;
@@ -1870,9 +1973,20 @@ function bind() {
     'pointerdown',
     (event) => {
       legendUp = state.help;
-      if (!event.target.closest?.('[data-help]')) setHelp(false);
+      if (!event.target.closest?.('[data-help]') && !justClosed()) setHelp(false);
     },
     { capture: true, passive: true },
+  );
+  // A double click on the contact sheet chooses a photograph with its first press. The second lands on what has just
+  // come up under it, the photograph or a key, and is not meant for that: nor does it put the legend away.
+  el.finder.addEventListener(
+    'click',
+    (event) => {
+      if (!justClosed() || !(event.detail > 1 || event.target.closest('.photo'))) return;
+      event.stopPropagation();
+      event.preventDefault();
+    },
+    { capture: true },
   );
   for (const button of $$('[data-toggle-panel]')) button.addEventListener('click', () => setPanel(!state.panel));
   for (const link of $$('[data-write]')) link.addEventListener('click', writeTo);
@@ -1899,7 +2013,9 @@ function bind() {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const onControl = event.target.closest?.('button, a, input');
     if (state.view === 'provini') {
-      if (event.key === 'Escape') closeSheet();
+      // Esc closes what the visitor opened. The sheet the gallery opens with has nothing under it to go back to.
+      if (event.key === 'Escape' && !atHome()) closeSheet();
+      else if (document.activeElement === document.body) scrollSheet(event);
       return;
     }
     // Letters work with Caps Lock on, too.
@@ -1970,6 +2086,7 @@ function measureKeys() {
 // try again.
 function fail(title, hint = '') {
   document.body.classList.remove('is-booting');
+  paintChrome();
   el.finder.classList.add('is-failed');
   el.reel.tabIndex = -1; // empty: not a stop for the Tab key
   el.helpText.hidden = true; // and nothing to move through
@@ -1998,7 +2115,7 @@ async function boot() {
   }
   try {
     state.set = state.photos;
-    // A link to one photograph opens on it. A stale or mistyped one opens on the first and loses its fragment.
+    // A link to one photograph opens on it. A stale or mistyped one loses its fragment and opens on the contact sheet.
     const wanted = hashId();
     if (wanted != null) {
       const index = state.photos.findIndex((photo) => photo.id === wanted);
@@ -2012,12 +2129,17 @@ async function boot() {
     buildSheet();
     paintTheme();
     measureKeys();
+    if (atHome()) land();
     // The brackets start wide and close on the first photograph when its file arrives.
     layout(true);
   } catch (error) {
     // Unexpected data: fail in sight instead of leaving an empty finder on screen.
     console.warn('Gallery could not be rendered:', error);
-    // Nothing is left for the keys to act on: with no photographs they do nothing.
+    // Nothing is left for the keys to act on: with no photographs they do nothing. The message is in the finder.
+    el.sheet.hidden = true;
+    el.finder.inert = false;
+    document.body.dataset.view = 'mirino';
+    state.view = 'mirino';
     state.set = [];
     state.photos = [];
     el.reel.replaceChildren();
@@ -2025,11 +2147,18 @@ async function boot() {
     return;
   }
   document.body.classList.remove('is-booting');
-  lock();
-  // Reloaded, or brought back by the browser, on the entry of the sheet: the sheet is open, as that entry says, and
-  // Back closes it. (Without this the first press of Back would seem to do nothing.)
-  if (history.state?.sheet) openSheet(undefined, true);
-  else setHelp(true);
+  if (state.view === 'mirino') {
+    lock();
+    // Reloaded, or brought back by the browser, on the entry of a sheet opened over a photograph: the sheet is open, as
+    // that entry says, and Back closes it. (Without this the first press of Back would seem to do nothing.) Whoever is
+    // there has found the way already.
+    if (history.state?.sheet) {
+      greeted = true;
+      openSheet(undefined, true);
+    } else {
+      greet();
+    }
+  }
   // The words are measured again in their own typeface, which may arrive after the page has started.
   document.fonts?.ready.then(() => {
     measureKeys();
