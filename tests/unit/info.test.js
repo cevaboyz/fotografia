@@ -322,6 +322,17 @@ test('nobody ever gets the words of another photograph', () => {
   const { doubt, guess } = partFor(texts[0], 'DSCF1240.jpeg', PHOTOS);
   assert.match(doubt, /righe per «DSCF1204\.jpg», ma in questo caricamento non c'è una foto con questo nome/);
   assert.match(guess, /Due cavalli/);
+  // The second name is not there, and each lacks what the other has: they are not put together.
+  for (const [mine, yours] of [
+    ['descrizione: Un lago\nluogo: Gleno', 'titolo: Due cavalli\ntemi: animali'],
+    ['titolo: Lago Nero', 'descrizione: Due cavalli in controluce'],
+  ]) {
+    const both = `DSCF1234.jpg\n${mine}\n\n${yours}`;
+    assert.deepEqual(partFor(both, 'DSCF1234.jpg', PHOTOS).texts, [mine]);
+    assert.equal(partFor(both, 'DSCF1240.jpeg', PHOTOS).guess, yours);
+    // When everybody has words, or there is nobody else, an empty line is only an empty line.
+    assert.deepEqual(partFor(both, 'DSCF1234.jpg', ['DSCF1234.jpg']).texts, [`${mine}\n\n${yours}`]);
+  }
   // The first name forgotten: both wait for a yes, each with the words that are probably its own.
   const forgotten = PHOTOS.map((photo) => partFor(texts[5], photo, PHOTOS));
   assert.match(forgotten[0].guess, /Lago Nero/);

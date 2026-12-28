@@ -70,7 +70,8 @@ async function look(inbox) {
     if (file && !NOT_WAITING.test(file)) files.set(file, blob);
   }
   // Names are never given to git as patterns: "foto[1].jpg" would also be foto1.jpg. A merge says nothing of its own.
-  const log = await git('log', '--no-merges', '--no-renames', '--name-status', '-z', '--format=%x01%H%x00%B%x00');
+  // By date a commit could come before the one it was made upon, if they are of the same second: not in this order.
+  const log = await git('log', '--topo-order', '--no-merges', '--no-renames', '--name-status', '-z', '--format=%x01%H%x00%B%x00');
   const commits = log
     .split(/\x01(?=[0-9a-f]{40,64}\0)/) // eslint-disable-line no-control-regex
     .slice(1)
