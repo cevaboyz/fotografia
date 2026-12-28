@@ -70,3 +70,28 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # TEMPORARY, taken away before this reaches main: the commands of the instructions, typed on real machines.
+  istruzioni:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Windows'
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.13'
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          pip install --quiet pywinpty==3.1.2 pyte==0.8.2
+          $env:PYTHONUTF8 = '1'
+          python prova/windows.py
+      - if: runner.os == 'macOS'
+        run: bash prova/mac.sh
