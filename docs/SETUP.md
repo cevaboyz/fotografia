@@ -146,6 +146,20 @@ prezzo di dicembre 2026 (0,006 dollari al minuto) sono 2.000 minuti; un caricame
 tutti per aspettare che la foto sia online. Finita la quota, se l'account non ha un metodo di pagamento le Actions si
 fermano e non viene addebitato nulla: [i dettagli](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
 
+## Facoltativo: farti scrivere direttamente dalla galleria
+
+Accanto a ogni foto, e in fondo ai provini, c'è scritto che per usarla o avere l'originale bisogna chiederti
+l'autorizzazione. Il tasto **[scrivimi]** porta alla sezione contatti del sito. Se vuoi che apra direttamente
+un'email, con il titolo della foto già nell'oggetto e il suo link nel testo:
+
+1. **Settings → Secrets and variables → Actions → Secrets → New repository secret**: nome `CONTACT_EMAIL`, valore il
+   solo indirizzo;
+2. **Actions → Deploy → Run workflow**.
+
+L'indirizzo non compare nel repository, nel registro dei workflow né, in chiaro, nella pagina: lo legge chi preme il
+tasto. È una difesa contro i programmi che raccolgono indirizzi, non un segreto. Per tornare al collegamento con la
+sezione contatti, cancella il secret e rilancia il Deploy.
+
 ## Facoltativo: un dominio tuo per le immagini
 
 Per servire le immagini da un sottodominio (es. `media.tuodominio`) invece che da `github.io`:

@@ -22,7 +22,8 @@ Per favore non aprire una issue pubblica per un problema di sicurezza.
 
 ## Cosa non protegge
 
-- Le fotografie pubblicate sono pubbliche: chiunque può scaricarle alla risoluzione servita.
+- Le fotografie pubblicate sono pubbliche: chiunque può scaricarle alla risoluzione servita. L'avviso accanto a ogni foto
+  dice di chi è e a chi chiedere, non impedisce di copiarla.
 - Un file entrato nella cronologia git resta recuperabile anche dopo la cancellazione, finché la
   cronologia non viene riscritta.
 - Un originale caricato per errore direttamente in questo repository: la CI lo rifiuta e il sito non cambia, ma il file
