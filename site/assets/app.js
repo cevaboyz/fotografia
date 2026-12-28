@@ -59,6 +59,9 @@ const el = {
   retry: $('[data-retry]'),
   cue: $('[data-cue]'),
   readout: $('[data-readout]'),
+  helpKey: $('[data-help]'),
+  helpText: $('[data-help-text]'),
+  tipKey: $('[data-tip-key]'),
   countNow: $('[data-count-now]'),
   countTotal: $('[data-count-total]'),
   chip: $('[data-filter-clear]'),
@@ -91,6 +94,7 @@ const state = {
   way: 0, // which way the reel last moved: 1 forward, -1 back, 0 at rest
   clean: false, // only the photograph, no instrument
   panel: false,
+  help: false, // the legend that says how to move through the series is open
   resumePanel: false, // the data panel was open when the instrument was put away
   scrubbing: false,
   scrubIndex: 0,
@@ -689,7 +693,7 @@ const offFrame = () => Math.abs(el.reel.scrollTop - topOf(state.index)) > 2;
 function select(index) {
   if (index === state.index) return;
   state.index = index;
-  el.finder.classList.add('has-moved');
+  setHelp(false);
   roll(el.countNow, pad(index + 1));
   placeMark(index);
 }
@@ -856,6 +860,7 @@ function onScroll() {
 }
 
 function go(index) {
+  setHelp(false);
   if (!state.set.length) return;
   const target = clamp(index, 0, state.set.length - 1);
   if (target === state.index && state.pending == null) return;
@@ -1054,7 +1059,7 @@ function scrubTo(index) {
 
 function startScrub(index) {
   state.scrubbing = true;
-  el.finder.classList.add('is-scrubbing', 'has-moved');
+  el.finder.classList.add('is-scrubbing');
   el.brackets.classList.remove('is-locked');
   el.brackets.classList.add('is-seeking');
   el.scrub.hidden = false;
@@ -1084,12 +1089,39 @@ function bindScale() {
   el.scale.addEventListener('lostpointercapture', endScrub);
 }
 
+// ---------------------------------------------------------------- how to move through the series
+
+// A small legend of the gestures, around its key [?]. It is open when the gallery opens and leaves with the first
+// thing the visitor does, so nobody has to close it; the key brings it back. It never covers the photograph, and
+// nothing about it is remembered on the visitor's device. With one photograph there is nowhere to go: no legend.
+function setHelp(on) {
+  if (on === state.help || (on && state.set.length < 2)) return;
+  state.help = on;
+  el.finder.classList.toggle('has-help', on);
+  el.helpKey.setAttribute('aria-pressed', String(on));
+}
+
+let sayTimer = 0;
+
+// The key was pressed. The legend is drawn for the eye: whoever presses the key with a screen reader hears it in words,
+// whether the press opens the legend or closes it, since they cannot know that it was open. The live region is emptied
+// first, or the same words said twice would be heard once.
+function pressHelp(on) {
+  setHelp(on);
+  el.live.textContent = '';
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => {
+    if (!el.live.textContent) el.live.textContent = el.helpText.textContent;
+  }, 100);
+}
+
 // ---------------------------------------------------------------- only the photograph
 
 let cueTimer = 0;
 
 function setClean(on) {
   if (on === state.clean || (on && !state.set.length)) return;
+  setHelp(false);
   // The data panel gives way to the photograph and comes back with the instrument.
   const resume = !on && state.resumePanel;
   state.resumePanel = on && state.panel;
@@ -1112,12 +1144,13 @@ function setClean(on) {
 
 function setPanel(on) {
   if (on && !state.set.length) return;
+  setHelp(false);
   if (on && state.clean) {
     state.resumePanel = false;
     setClean(false);
   }
-  const hadFocus = el.panel.contains(document.activeElement);
-  const fromKey = document.activeElement === el.panelKey;
+  const held = document.activeElement;
+  const hadFocus = el.panel.contains(held);
   state.panel = on;
   el.panel.hidden = !on;
   el.finder.classList.toggle('has-panel', on);
@@ -1130,8 +1163,11 @@ function setPanel(on) {
   else el.finder.style.removeProperty('--foot');
   layout();
   if (on) markMore();
-  // On a phone the key that opened the panel is now under it: the keyboard goes to the key that closes it.
-  if (on && stacked && fromKey) $('[data-toggle-panel]', el.panel).focus({ preventScroll: true });
+  // The key that had the keyboard may have gone away under the panel (all of them on a phone, the one of the help
+  // everywhere): the keyboard goes to the key that closes it.
+  if (on && el.hud.contains(held) && getComputedStyle(held).visibility === 'hidden') {
+    $('[data-toggle-panel]', el.panel).focus({ preventScroll: true });
+  }
   if (!on && hadFocus) el.panelKey.focus({ preventScroll: true });
 }
 
@@ -1428,6 +1464,7 @@ function paintChrome() {
 }
 
 function setFilter(tag) {
+  setHelp(false);
   const keep = current();
   state.filter = tag;
   state.set = tag ? state.photos.filter((photo) => photo.tags.includes(tag)) : state.photos;
@@ -1439,8 +1476,8 @@ function setFilter(tag) {
   state.index = Math.max(0, state.set.indexOf(keep));
   for (const button of $$('.tag', el.tags)) button.setAttribute('aria-pressed', String(button.dataset.tag === tag));
   showChosenTag();
-  // With one frame there is nowhere to scroll to: the cue that says "scorri" stays away.
-  if (state.set.length < 2) el.finder.classList.add('has-moved');
+  el.finder.classList.toggle('is-single', state.set.length < 2);
+  el.helpText.hidden = state.set.length < 2;
   el.chip.hidden = !tag;
   el.hud.classList.toggle('has-filter', Boolean(tag));
   renderStats();
@@ -1518,6 +1555,7 @@ function landed() {
 function openSheet(tag, fromHistory = false) {
   if (!state.set.length || state.view === 'provini') return;
   state.view = 'provini';
+  setHelp(false);
   // Back closes the sheet, as it closes any page the visitor opened: the sheet gets its own entry in the history.
   // (Opened by Forward, it already has one. Opened again while the step back from the last one is still on its
   // way, it gets its entry when that step has been made: see landed.)
@@ -1780,15 +1818,36 @@ function bind() {
 
   bindWheel();
 
+  // The help stands where a thumb comes down to swipe. So its legend, and on a touch screen its key too, let every press
+  // through to the reel (see the style sheet), and a swipe can start on them. A tap is still a tap on what is drawn
+  // there: the key of the help, or the key of the contact sheet that the legend shows.
+  let legendUp = false; // the legend was open when the last press began
+  const isOn = (element, { clientX: x, clientY: y }, slack = 0) => {
+    const { left, right, top, bottom, width } = element.getBoundingClientRect();
+    return width > 0 && x >= left && x <= right && y >= top - slack && y <= bottom + slack;
+  };
+
   // A tap on the photograph leaves it alone on the screen; from there a tap anywhere brings the instrument back.
   el.reel.addEventListener('click', (event) => {
     if (state.clean) setClean(false);
+    else if (!state.panel && isOn(el.helpKey, event)) pressHelp(!legendUp);
+    else if (legendUp && isOn(el.tipKey, event, 5)) openSheet();
     // Not right after [riprova]: when the file arrives at once its notice goes, and a second impatient tap would
     // land on the photograph that was under it.
     else if (event.target.closest('.photo') && performance.now() - retriedAt > 600) setClean(true);
   });
   el.panel.addEventListener('scroll', markMore, { passive: true });
 
+  el.helpKey.addEventListener('click', () => pressHelp(!state.help));
+  // The first press anywhere else closes it, as the press begins: the gesture it starts finds the instrument whole.
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      legendUp = state.help;
+      if (!event.target.closest?.('[data-help]')) setHelp(false);
+    },
+    { capture: true, passive: true },
+  );
   for (const button of $$('[data-toggle-panel]')) button.addEventListener('click', () => setPanel(!state.panel));
   $('[data-toggle-clean]').addEventListener('click', () => setClean(true));
   $('[data-open-sheet]').addEventListener('click', () => openSheet());
@@ -1828,7 +1887,7 @@ function bind() {
       PageUp: () => step(-1),
       Home: () => go(0),
       End: () => go(state.set.length - 1),
-      Escape: () => (state.panel ? setPanel(false) : state.clean ? setClean(false) : null),
+      Escape: () => (state.help ? setHelp(false) : state.panel ? setPanel(false) : state.clean ? setClean(false) : null),
     };
     // A letter is a command only while the keyboard is on something of the gallery (the photographs, a key, the
     // panel). With the keyboard nowhere, as it is when the page opens, a letter that is typed by mistake, or spoken
@@ -1886,6 +1945,7 @@ function fail(title, hint = '') {
   document.body.classList.remove('is-booting');
   el.finder.classList.add('is-failed');
   el.reel.tabIndex = -1; // empty: not a stop for the Tab key
+  el.helpText.hidden = true; // and nothing to move through
   roll(el.title, title);
   roll(el.meta, hint);
   el.retry.hidden = !hint;
@@ -1918,7 +1978,8 @@ async function boot() {
       if (index >= 0) state.index = index;
       else dropHash();
     }
-    if (state.set.length < 2) el.finder.classList.add('has-moved'); // nowhere to scroll to: no cue to scroll
+    el.finder.classList.toggle('is-single', state.set.length < 2);
+    el.helpText.hidden = state.set.length < 2;
     el.reel.replaceChildren(...state.photos.map(buildFrame));
     buildScale();
     buildSheet();
@@ -1941,6 +2002,7 @@ async function boot() {
   // Reloaded, or brought back by the browser, on the entry of the sheet: the sheet is open, as that entry says, and
   // Back closes it. (Without this the first press of Back would seem to do nothing.)
   if (history.state?.sheet) openSheet(undefined, true);
+  else setHelp(true);
   // The words are measured again in their own typeface, which may arrive after the page has started.
   document.fonts?.ready.then(() => {
     measureKeys();

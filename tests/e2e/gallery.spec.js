@@ -32,6 +32,15 @@ const panel = (page) => page.locator('[data-panel]');
 const sheet = (page) => page.locator('[data-sheet]');
 const cells = (page) => page.locator('[data-strip] > li');
 const key = (page, name) => page.locator(`.keys [data-${name}]`);
+const helpKey = (page) => page.locator('[data-help]');
+const legend = (page) => page.locator('[data-tip]');
+const middle = async (locator) => {
+  const box = await locator.boundingBox();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+/** A tap or a click at a point of the screen, whatever is there. */
+const pressAt = (page, { x, y }, isMobile) => (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+const pressHelp = async (page, isMobile) => pressAt(page, await middle(helpKey(page)), isMobile);
 
 /** The photograph in view: the frame the reel is resting on. */
 const frameInView = (page) =>
@@ -282,6 +291,7 @@ for (const [name, url] of [
       await expect(sheet(page)).toBeHidden();
       await expect(title(page)).toHaveText('Lago verticale');
       await expect(page).toHaveURL(/#foto=lago-verticale$/);
+      await expect(legend(page)).toBeHidden(); // whoever was on the sheet has found the way already
       await expect.poll(() => page.evaluate(() => history.state)).toBeNull();
     });
 
@@ -393,11 +403,11 @@ for (const [name, url] of [
 
 test.describe('layout and gestures', () => {
   /** A quick flick of the thumb, as real touch input (pointer events made in the page would not scroll). */
-  async function flick(page, direction = 1) {
+  async function flick(page, direction = 1, start = null) {
     const client = await page.context().newCDPSession(page);
     const { width, height } = page.viewportSize();
-    const x = width / 2;
-    const from = height * (direction > 0 ? 0.75 : 0.3);
+    const x = start?.x ?? width / 2;
+    const from = start?.y ?? height * (direction > 0 ? 0.75 : 0.3);
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] });
     for (let step = 1; step <= 6; step += 1) {
       await page.waitForTimeout(8);
@@ -422,7 +432,7 @@ test.describe('layout and gestures', () => {
       expect(photo.top).toBeGreaterThanOrEqual(0);
       expect(photo.right).toBeLessThanOrEqual(width);
       expect(photo.bottom).toBeLessThanOrEqual(height);
-      for (const selector of ['.hud__top .logo', '.counter', '[data-plate]', '[data-readout]', '.keys']) {
+      for (const selector of ['.hud__top .logo', '.counter', '[data-plate]', '[data-readout]', '.keys', '[data-help]', '[data-tip]']) {
         const box = await page.locator(selector).boundingBox();
         const apart =
           box.x >= photo.right - 1 ||
@@ -439,10 +449,11 @@ test.describe('layout and gestures', () => {
     test.skip(!isMobile, 'touch layout');
     await page.goto(PAGES_URL);
     await ready(page);
-    for (const selector of ['.keys [data-open-sheet]', '.keys [data-toggle-clean]', '.keys [data-toggle-panel]']) {
+    for (const selector of ['.keys [data-open-sheet]', '.keys [data-toggle-clean]', '.keys [data-toggle-panel]', '[data-help]']) {
       const box = await page.locator(selector).boundingBox();
       expect(box.height, selector).toBeGreaterThanOrEqual(44);
     }
+    expect((await helpKey(page).boundingBox()).width).toBeGreaterThanOrEqual(44);
     await key(page, 'toggle-panel').click();
     expect((await panel(page).locator('[data-toggle-panel]').boundingBox()).height).toBeGreaterThanOrEqual(44);
     await panel(page).locator('[data-toggle-panel]').click();
@@ -474,6 +485,254 @@ test.describe('layout and gestures', () => {
     await page.touchscreen.tap(20, 20);
     await expect(page.locator('[data-finder]')).not.toHaveClass(/is-clean/);
     await expect(page.locator('.keys')).toBeVisible();
+  });
+
+  test('the help is open on arrival, says the gestures of the device in hand, and leaves with the first of them', async ({
+    page,
+    isMobile,
+  }) => {
+    const problems = watchForErrors(page);
+    await page.goto(PAGES_URL);
+    await ready(page);
+    await expect(legend(page)).toBeVisible();
+    await expect(helpKey(page)).toHaveAttribute('aria-pressed', 'true');
+    const said = await legend(page)
+      .locator('dt')
+      .evaluateAll((terms) => terms.map((term) => term.innerText.trim()));
+    expect(said).toEqual([isMobile ? 'scorri su o giù' : 'scorri o usa ↑ ↓', 'tacche a destra', 'provini']);
+    // It names the key of the contact sheet as the key itself does.
+    await expect(key(page, 'open-sheet')).toHaveText(said[2]);
+    // On arrival nobody asked for it: a screen reader hears the photograph, and finds the help under the heading.
+    await expect(page.locator('[data-live]')).toHaveText('Fotografia 1 di 5: Alba in quota');
+    await expect(page.locator('h1 + [data-help-text]')).toHaveText(/^Come si naviga: il tasto «provini» /);
+    await expect(page.locator('[data-help-text]')).not.toHaveAttribute('hidden');
+    // The marks it speaks of are the lit ones. The data give way to it on every screen of this test, the place only
+    // on a phone.
+    const lit = await key(page, 'open-sheet').evaluate((node) => getComputedStyle(node, '::before').color);
+    const mark = page.locator('[data-scale-ticks] i').first();
+    await expect(mark).toHaveCSS('background-color', lit);
+    await expect(helpKey(page)).toHaveCSS('opacity', '1'); // the last to come in: from here on nothing is on its way
+    await expect(page.locator('[data-readout]')).toHaveCSS('opacity', '0');
+    await expect(page.locator('[data-meta]')).toHaveCSS('opacity', isMobile ? '0' : '1');
+
+    // The first gesture does what it does at any other time, and the help goes. (On a phone the thumb may well start
+    // on the legend itself, which says "swipe".)
+    if (isMobile) {
+      await flick(page, 1, await middle(legend(page).locator('dt').first()));
+    } else {
+      await page.mouse.move(400, 300);
+      await page.mouse.wheel(0, 120);
+    }
+    await expect(counter(page)).toHaveText('02');
+    await expect(legend(page)).toBeHidden();
+    await expect(helpKey(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(title(page)).toHaveText('Bosco quadrato');
+    await expect.poll(async () => (await frameInView(page)).offset).toBeLessThanOrEqual(2);
+    // What had given way to it is back, and the marks are only marks.
+    for (const selector of ['[data-meta]', '[data-readout]']) await expect(page.locator(selector)).toHaveCSS('opacity', '1');
+    await expect(mark).not.toHaveCSS('background-color', lit);
+    expect(problems).toEqual([]);
+  });
+
+  test('the help key says the help aloud at every press and brings the legend back; Esc and any press put it away', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto(PAGES_URL);
+    await ready(page);
+    const words = await page.locator('[data-help-text]').textContent();
+    const live = page.locator('[data-live]');
+    // The very first press closes the legend, which is open. Whoever cannot see it does not know that: they pressed
+    // the key to be told how to move, and they are.
+    await expect(live).not.toHaveText(words);
+    await pressHelp(page, isMobile);
+    await expect(legend(page)).toBeHidden();
+    await expect(live).toHaveText(words);
+    await pressHelp(page, isMobile);
+    await expect(legend(page)).toBeVisible();
+    await expect(live).toHaveText(words);
+
+    // A press on nothing in particular puts it away, as it begins, and does nothing else.
+    await page.mouse.move(8, 90);
+    await page.mouse.down();
+    await expect(legend(page)).toBeHidden();
+    await page.mouse.up();
+    await expect(counter(page)).toHaveText('01');
+    await expect(page.locator('[data-finder]')).not.toHaveClass(/is-clean/);
+
+    // From the keyboard: the focus stays on the key, and Space on it is a press of the key, not a step forward.
+    await helpKey(page).focus();
+    await page.keyboard.press('Space');
+    await expect(legend(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(legend(page)).toBeHidden();
+    await expect(helpKey(page)).toBeFocused();
+    await expect(counter(page)).toHaveText('01');
+
+    // Another view takes its place.
+    await pressHelp(page, isMobile);
+    await expect(legend(page)).toBeVisible();
+    await key(page, 'toggle-panel').click();
+    await expect(panel(page)).toBeVisible();
+    await expect(legend(page)).toBeHidden();
+    await expect(helpKey(page)).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(helpKey(page)).toBeVisible();
+    await expect(legend(page)).toBeHidden();
+    // Opened by its letter with the keyboard on the help key, which goes away: the keyboard is not left nowhere.
+    await helpKey(page).focus();
+    await page.keyboard.press('d');
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page).locator('[data-toggle-panel]')).toBeFocused();
+    await page.keyboard.press('d');
+    await expect(panel(page)).toBeHidden();
+  });
+
+  test('the key drawn in the legend works like the key it names', async ({ page, isMobile }) => {
+    await page.goto(PAGES_URL);
+    await ready(page);
+    await expect(legend(page)).toBeVisible();
+    const at = await middle(page.locator('[data-tip-key]'));
+    await pressAt(page, at, isMobile);
+    await expect(sheet(page)).toBeVisible();
+    await page.goBack();
+    await expect(sheet(page)).toBeHidden();
+    await expect(legend(page)).toBeHidden();
+    // With the legend closed there is no key there. (The page hears no press while the view changes: wait for its end.)
+    await page.waitForTimeout(700);
+    await pressAt(page, at, isMobile);
+    await page.waitForTimeout(500);
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.locator('[data-finder]')).not.toHaveClass(/is-clean/);
+  });
+
+  test('a swipe can start on the help key and on its legend: it moves the series, as anywhere else', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch gestures');
+    await page.goto(PAGES_URL);
+    await ready(page);
+    // With the help open, as on arrival: from the key itself.
+    let at = await middle(helpKey(page));
+    await flick(page, 1, at);
+    await expect(counter(page)).toHaveText('02');
+    await expect(legend(page)).toBeHidden();
+    await expect(title(page)).toHaveText('Bosco quadrato');
+    // With the help closed.
+    await flick(page, 1, at);
+    await expect(counter(page)).toHaveText('03');
+    await expect(legend(page)).toBeHidden();
+    await expect(title(page)).toHaveText('Lago verticale');
+    // And from the key drawn in the legend: a swipe is not a tap.
+    await pressHelp(page, isMobile);
+    await expect(legend(page)).toBeVisible();
+    at = await middle(page.locator('[data-tip-key]'));
+    await flick(page, 1, at);
+    await expect(counter(page)).toHaveText('04');
+    await expect(legend(page)).toBeHidden();
+    await expect(sheet(page)).toBeHidden();
+  });
+
+  test('the legend covers neither the photograph nor its title nor a key, on any screen and in both languages', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const screens = [
+      [320, 568],
+      [360, 780],
+      [390, 664],
+      [600, 960],
+      [768, 1024],
+      [568, 320],
+      [667, 375],
+      [844, 390],
+      [960, 544],
+      [1024, 600],
+      [1180, 820],
+      [1440, 900],
+    ];
+    for (const lang of ['', 'en/']) {
+      for (const id of ['lago-verticale', 'cresta-panoramica']) {
+        // A different query, so that the page is loaded anew: a link followed inside the gallery closes the help.
+        await page.goto(`${PAGES_URL}${lang}?${id}#foto=${id}`);
+        await ready(page);
+        await expect(legend(page)).toBeVisible();
+        for (const [width, height] of screens) {
+          await page.setViewportSize({ width, height }); // it stays open while the screen changes under it
+          await page.evaluate(
+            () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))),
+          );
+          const wrong = await page.evaluate(() => {
+            // What the words occupy, not the box they could fill.
+            const ink = (element) => {
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              const rects = [...range.getClientRects()].filter((rect) => rect.width && rect.height);
+              return {
+                left: Math.min(...rects.map((rect) => rect.left)),
+                right: Math.max(...rects.map((rect) => rect.right)),
+                top: Math.min(...rects.map((rect) => rect.top)),
+                bottom: Math.max(...rects.map((rect) => rect.bottom)),
+              };
+            };
+            const $ = (selector) => document.querySelector(selector);
+            const meet = (a, b) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+            const reel = $('[data-reel]');
+            const frame = reel.children[Math.round(reel.scrollTop / reel.getBoundingClientRect().height)];
+            const tip = $('[data-tip]').getBoundingClientRect();
+            const help = $('[data-help]').getBoundingClientRect();
+            const others = {
+              photograph: frame.querySelector('.photo').getBoundingClientRect(),
+              brackets: $('[data-brackets]').getBoundingClientRect(),
+              title: ink($('[data-title] .roll__cur')),
+              keys: $('.keys').getBoundingClientRect(),
+              logo: $('.hud .logo').getBoundingClientRect(),
+              scale: $('[data-scale]').getBoundingClientRect(),
+            };
+            const found = [];
+            for (const [name, box] of Object.entries(others)) {
+              if (meet(tip, box)) found.push(`legend over ${name}`);
+              if (meet(help, box)) found.push(`key over ${name}`);
+            }
+            if (tip.left < 0 || tip.top < 0 || tip.right > innerWidth || tip.bottom > innerHeight) found.push('legend off screen');
+            if (help.left < 0 || help.top < 0 || help.right > innerWidth || help.bottom > innerHeight) found.push('key off screen');
+            for (const word of document.querySelectorAll('[data-tip] dt, [data-tip] dd')) {
+              const box = ink(word);
+              if (box.left < tip.left || box.right > tip.right || box.top < tip.top || box.bottom > tip.bottom)
+                found.push('words out of the frame');
+              if (meet(box, ink($('[data-help]')))) found.push('words under the key');
+            }
+            if (!document.querySelector('[data-finder]').classList.contains('has-help')) found.push('closed');
+            return found;
+          });
+          expect(wrong, `${lang || 'it/'} ${id} ${width}x${height}`).toEqual([]);
+        }
+      }
+    }
+  });
+
+  test('where there is one photograph there is nowhere to go: no help', async ({ page }) => {
+    await page.goto(PAGES_URL);
+    await ready(page);
+    await key(page, 'open-sheet').click();
+    await page.locator('[data-tags] button[data-tag="lago"]').click();
+    await page.locator('[data-strip] > li:not(.is-dim) button').click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(total(page)).toHaveText('01');
+    await expect(helpKey(page)).toBeHidden();
+    await expect(page.locator('[data-help-text]')).toHaveAttribute('hidden');
+    await page.locator('[data-filter-clear]').click();
+    await expect(total(page)).toHaveText('05');
+    await expect(helpKey(page)).toBeVisible();
+    await expect(page.locator('[data-help-text]')).not.toHaveAttribute('hidden');
+
+    await page.route('**/manifest.json', async (route) => {
+      const response = await route.fetch();
+      const manifest = await response.json();
+      await route.fulfill({ response, json: { ...manifest, count: 1, photos: manifest.photos.slice(0, 1) } });
+    });
+    await page.goto(`${PAGES_URL}?una`);
+    await ready(page, 1);
+    await expect(helpKey(page)).toBeHidden();
+    await expect(legend(page)).toBeHidden();
+    await expect(page.locator('[data-help-text]')).toHaveAttribute('hidden');
   });
 
   test('a key pressed right after a flick has the last word', async ({ page, isMobile }) => {
@@ -599,6 +858,9 @@ test.describe('failure modes', () => {
     await expect(title(page)).toHaveText('Le fotografie non si caricano');
     await expect(place(page)).toHaveText('Controlla la connessione e riprova.');
     await expect(page.locator('.keys')).toBeHidden();
+    await expect(helpKey(page)).toBeHidden();
+    await expect(legend(page)).toBeHidden();
+    await expect(page.locator('[data-help-text]')).toHaveAttribute('hidden');
     fail = false;
     await page.locator('[data-retry]').click();
     await ready(page);

@@ -17,6 +17,7 @@ visitatore ──► /fotografia/ ──► legge manifest.json da GitHub Pages 
   correre lungo la serie. Ogni foto diventa nitida quando si ferma.
 - `[dati]` apre i dati di scatto con angolo di campo, apertura e istogramma; `[provini]` mostra tutte
   le foto in una pagina, con i filtri per tema; `[solo foto]` toglie lo strumento.
+- All'arrivo un piccolo riquadro spiega i gesti e se ne va al primo di essi; `[?]` lo riporta.
 - Link diretto a ogni foto, italiano e inglese, tastiera, mirino sempre scuro e provini che seguono
   il tema giorno/notte del sito.
 - Le immagini pubblicate non contengono metadati: i dati di scatto stanno in un file di testo accanto a ogni foto.

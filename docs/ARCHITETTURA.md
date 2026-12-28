@@ -68,6 +68,16 @@ Pages entro 950 MB con avviso a 700 MB, cartella `photos/` entro 600 MB.
   della pagina. Le lettere `p`, `d` e `f` (provini, dati, solo foto) valgono solo quando la tastiera
   è su un elemento della galleria, cioè dopo Tab o un clic: una lettera battuta o dettata per errore
   a pagina appena aperta non fa nulla.
+- L'aiuto dice in tre righe come ci si muove: il gesto per cambiare foto (tocco o mouse e tastiera,
+  secondo il dispositivo), la scala a destra, che intanto si accende, e i provini. È aperto quando la
+  galleria si apre, se ne va al primo gesto e torna con il tasto `[?]`. Non copre mai la fotografia: sul
+  telefono prende per quel momento il posto del luogo e dei dati. Non scrive nulla sul dispositivo di
+  chi visita, quindi si ripresenta a ogni visita. Con una sola fotografia, o con un tema che ne ha una
+  sola, non c'è.
+- L'aiuto sta dove il pollice si appoggia per scorrere, quindi al tocco il tasto e il riquadro lasciano
+  passare le dita alla serie: uno scorrimento può cominciare lì, un tocco vale come pressione del tasto.
+- Chi usa un lettore di schermo trova la spiegazione, in parole adatte alla tastiera, sotto il titolo
+  della pagina, e la sente a ogni pressione di `[?]`.
 - Mentre la serie scorre la pagina aggiorna solo il contatore: titolo, dati e nitidezza seguono quando
   la foto arriva. Il lavoro fatto durante lo scorrimento fa saltare un fotogramma ad alcuni browser.
 - I testi stanno in `site/strings.json`, in italiano e in inglese; i temi sono scritti come parole, o
@@ -99,6 +109,8 @@ browser", la galleria online non funziona in un browser: è il segnale per annul
 - I test automatici usano Chromium, anche emulando un telefono. Safari e Firefox non ne fanno parte.
 - Durante il passaggio animato tra mirino e provini (meno di mezzo secondo) la pagina non sente
   tocchi e clic: lo fanno le transizioni di vista del browser. La tastiera funziona anche lì.
+- Con il testo del browser ingrandito a una volta e mezza o più, sul telefono il riquadro dell'aiuto può
+  coprire il titolo finché è aperto. Se ne va al primo gesto.
 - Una foto il cui file `.yml` non ha `alt.en` porta nella pagina inglese la descrizione italiana
   (marcata come italiano). Le foto pubblicate finora le hanno entrambe.
 - Senza JavaScript la galleria non mostra fotografie (c'è un messaggio). Le immagini non sono
