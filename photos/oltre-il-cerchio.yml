@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Oltre il cerchio
+  en: Beyond the circle
+alt:
+  it: Apertura rotonda in un muro in ombra; dall'altra parte, pali di bambù
+    accatastati, materiali da cantiere e un albero
+  en: A round opening in a wall in shadow; on the other side, stacked bamboo
+    poles, building materials and a tree
+caption:
+  it: ""
+  en: ""
+location: Shanghai, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 31.4
+  focal_length_35: 47
+  aperture: 4.7
+  exposure_time: 0.005555555555555556
+  iso: 640
+  taken_at: 2026-10-26T14:44:07
+  film_simulation: ""

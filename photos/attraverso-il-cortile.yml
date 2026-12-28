@@ -1,0 +1,32 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Attraverso il cortile
+  en: Across the courtyard
+alt:
+  it: Uomo di spalle con uno zaino che spinge una persona in sedia a rotelle su un
+    grande cortile di pietra, davanti a un edificio rosso dal tetto giallo
+  en: A man with a backpack, seen from behind, pushing a person in a wheelchair
+    across a large stone courtyard, in front of a red building with a yellow
+    roof
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 44.5
+  focal_length_35: 67
+  aperture: 5.6
+  exposure_time: 0.005555555555555556
+  iso: 400
+  taken_at: 2026-10-20T10:48:52
+  film_simulation: ""

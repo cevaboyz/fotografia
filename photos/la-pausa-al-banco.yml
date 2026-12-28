@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: La pausa al banco
+  en: Break at the stall
+alt:
+  it: Uomo e donna che mangiano seduti dietro una bancarella di cibo, tra
+    bottiglie, pentole e cartelli colorati, davanti a una parete di legno
+  en: A man and a woman eating, seated behind a food stall, among bottles, pots
+    and colourful signs, in front of a wooden wall
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+  - persone
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 26.4
+  focal_length_35: 40
+  aperture: 4.4
+  exposure_time: 0.005555555555555556
+  iso: 640
+  taken_at: 2026-10-25T09:40:51
+  film_simulation: ""

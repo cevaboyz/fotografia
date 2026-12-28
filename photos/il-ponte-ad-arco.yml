@@ -1,0 +1,31 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Il ponte ad arco
+  en: The arched bridge
+alt:
+  it: Fiume calmo di sera con zattere di bambù ormeggiate e salvagenti rossi,
+    davanti a un ponte di pietra ad arco tra gli alberi
+  en: A calm river in the evening with moored bamboo rafts and red lifebuoys, in
+    front of an arched stone bridge among the trees
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+  - alberi
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 20.3
+  focal_length_35: 30
+  aperture: 11
+  exposure_time: 0.00625
+  iso: 2000
+  taken_at: 2026-10-25T17:37:30
+  film_simulation: ""

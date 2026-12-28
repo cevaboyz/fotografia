@@ -1,0 +1,31 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: La barca del drago
+  en: The dragon boat
+alt:
+  it: Barca dorata con la testa di drago dentro una rimessa sull'acqua dalle
+    pareti rosse, che si riflettono sulla superficie increspata
+  en: A golden boat with a dragon's head inside a waterside boathouse with red
+    walls, which are reflected on the rippled surface
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - lago
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 36.3
+  focal_length_35: 54
+  aperture: 5.2
+  exposure_time: 0.004
+  iso: 64
+  taken_at: 2026-10-19T11:10:49
+  film_simulation: ""

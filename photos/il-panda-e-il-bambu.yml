@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Il panda e il bambù
+  en: Panda and bamboo
+alt:
+  it: Panda gigante seduto a terra tra le foglie secche, con un ramo di bambù tra
+    le zampe
+  en: A giant panda sitting on the ground among dry leaves, with a branch of
+    bamboo in its paws
+caption:
+  it: ""
+  en: ""
+location: Chengdu, Cina
+tags:
+  - cina
+  - animali
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.01
+  iso: 1250
+  taken_at: 2026-10-23T14:54:00
+  film_simulation: ""

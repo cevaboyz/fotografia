@@ -1,0 +1,32 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: La porta delle strisce rosse
+  en: The door with red scrolls
+alt:
+  it: Portone di un vecchio edificio con strisce rosse scritte in caratteri cinesi
+    dorati, lanterne rosse e due leoni di pietra; oltre la soglia, un interno in
+    penombra
+  en: The doorway of an old building with red scrolls written in golden Chinese
+    characters, red lanterns and two stone lions; beyond the threshold, a dim
+    interior
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 15
+  focal_length_35: 23
+  aperture: 3.5
+  exposure_time: 0.005555555555555556
+  iso: 400
+  taken_at: 2026-10-25T09:34:26
+  film_simulation: ""

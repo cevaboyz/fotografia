@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Il padiglione riflesso
+  en: The reflected pavilion
+alt:
+  it: Padiglione aperto con colonne rosse illuminate di notte, che si specchia
+    nell'acqua scura; dietro, alberi contro il cielo buio
+  en: An open pavilion with red columns lit up at night, mirrored in the dark
+    water; behind it, trees against the dark sky
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 23.5
+  focal_length_35: 35
+  aperture: 4.4
+  exposure_time: 0.2
+  iso: 6400
+  taken_at: 2026-10-18T19:27:14
+  film_simulation: ""

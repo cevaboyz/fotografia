@@ -1,0 +1,33 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Il leone di bronzo
+  en: The bronze lion
+alt:
+  it: Leone di bronzo dalla criniera a riccioli, seduto davanti a un edificio con
+    una colonna rossa e travi dipinte di blu, verde e oro; in basso, le teste di
+    alcuni visitatori
+  en: A bronze lion with a curly mane, sitting in front of a building with a red
+    column and beams painted blue, green and gold; at the bottom, the heads of
+    some visitors
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - statue
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.004
+  iso: 250
+  taken_at: 2026-10-19T11:56:14
+  film_simulation: ""

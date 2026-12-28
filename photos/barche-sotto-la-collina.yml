@@ -1,0 +1,31 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Barche sotto la collina
+  en: Boats below the hill
+alt:
+  it: Barche gialle con tettoia e colonnine verdi su un lago; dietro, una collina
+    boscosa con una torre cinese a più piani
+  en: Yellow boats with roofs and green posts on a lake; behind them, a wooded
+    hill with a multi-storey Chinese tower
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - lago
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 7.1
+  exposure_time: 0.003125
+  iso: 320
+  taken_at: 2026-10-19T12:36:17
+  film_simulation: ""

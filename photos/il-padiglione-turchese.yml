@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Il padiglione turchese
+  en: The turquoise pavilion
+alt:
+  it: Padiglione circolare a due tetti di tegole turchesi e arancioni, con colonne
+    rosse, sotto un cielo blu; alcune persone sedute all'ombra
+  en: A circular pavilion with two roofs of turquoise and orange tiles and red
+    columns, under a blue sky; a few people sitting in the shade
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 33.3
+  focal_length_35: 50
+  aperture: 4.9
+  exposure_time: 0.0125
+  iso: 64
+  taken_at: 2026-10-21T12:27:46
+  film_simulation: ""

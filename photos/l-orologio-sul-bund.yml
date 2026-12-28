@@ -1,0 +1,31 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: L'orologio sul Bund
+  en: The clock on the Bund
+alt:
+  it: Palazzi storici di pietra con una torre dell'orologio illuminata, al
+    crepuscolo; in basso, file di auto con i fari accesi davanti alle strisce
+    pedonali
+  en: Historic stone buildings with a lit clock tower at dusk; below, rows of cars
+    with their headlights on in front of a zebra crossing
+caption:
+  it: ""
+  en: ""
+location: Shanghai, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.005555555555555556
+  iso: 2500
+  taken_at: 2026-10-26T17:16:00
+  film_simulation: ""

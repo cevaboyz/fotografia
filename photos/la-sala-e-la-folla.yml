@@ -1,0 +1,31 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: La Sala e la folla
+  en: The Hall of Prayer and the crowd
+alt:
+  it: Grande tempio circolare dai tetti blu su terrazze di marmo piene di
+    visitatori, sotto un cielo sereno; in primo piano, molte teste in ombra
+  en: A large circular temple with blue roofs on marble terraces full of visitors,
+    under a clear sky; in the foreground, many heads in shadow
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.003125
+  iso: 125
+  taken_at: 2026-10-21T10:33:24
+  film_simulation: ""

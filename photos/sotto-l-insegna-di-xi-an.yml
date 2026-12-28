@@ -1,0 +1,32 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Sotto l'insegna di Xi'an
+  en: Under the Xi'an sign
+alt:
+  it: Due donne in abiti tradizionali cinesi con copricapi ornati, di notte,
+    davanti a una parete rossa con la scritta luminosa «Xi'an» in cinese; una
+    terza persona di spalle ne copre una parte
+  en: Two women in traditional Chinese dress with ornate headdresses, at night, in
+    front of a red wall with the word "Xi'an" lit up in Chinese; a third person,
+    seen from behind, covers part of it
+caption:
+  it: ""
+  en: ""
+location: Xi'an, Cina
+tags:
+  - cina
+  - persone
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.0125
+  iso: 1250
+  taken_at: 2026-10-22T22:54:18
+  film_simulation: ""

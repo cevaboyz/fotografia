@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: La città in cantiere
+  en: A city under construction
+alt:
+  it: Gru gialle e grattacieli in costruzione dietro una fila di vecchie case dai
+    tetti rossi; in strada, persone in moto con il casco
+  en: Yellow cranes and skyscrapers under construction behind a row of old houses
+    with red roofs; in the street, people on motorbikes wearing helmets
+caption:
+  it: ""
+  en: ""
+location: Shanghai, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 33.3
+  focal_length_35: 50
+  aperture: 13
+  exposure_time: 0.00625
+  iso: 200
+  taken_at: 2026-10-26T12:42:19
+  film_simulation: ""

@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: I tetti della Città Proibita
+  en: The roofs of the Forbidden City
+alt:
+  it: I tetti dorati della Città Proibita visti dall'alto, oltre i rami di una
+    conifera; in fondo, la città moderna sotto un cielo velato
+  en: The golden roofs of the Forbidden City seen from above, beyond the branches
+    of a conifer; in the background, the modern city under a hazy sky
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.0033333333333333335
+  iso: 250
+  taken_at: 2026-10-20T13:03:56
+  film_simulation: ""
