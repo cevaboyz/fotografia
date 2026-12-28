@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 const dir = 'dist-demo/site-pages/assets/';
