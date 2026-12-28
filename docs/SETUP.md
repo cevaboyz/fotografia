@@ -81,7 +81,8 @@ esecuzione va seguita dal registro del workflow.
 ### In entrambi i modi
 
 Quando la pagina è online imposta la variabile di repository `OVH_LIVE` = `true`: da quel momento
-la verifica settimanale e quella dopo ogni deploy controllano anche la pagina sul sito.
+la verifica settimanale e quella dopo ogni deploy controllano anche la pagina sul sito. Un deploy
+che ha appena ricaricato lo scheletro controlla la pagina sul sito anche senza la variabile.
 
 Le variabili `OVH_DEPLOY`, `OVH_LIVE` e `MEDIA_BASE_URL` vanno create a livello di **repository**
 (Settings → Secrets and variables → Actions → Variables), non nell'environment `ovh`: sono lette

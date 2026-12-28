@@ -141,11 +141,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # The page on the personal site is checked too when this run has just uploaded it, and in any case
+      # once the repository variable OVH_LIVE says it is online.
       - name: Check the live gallery
         run: node scripts/smoke.js
         env:
           MEDIA_BASE_URL: ${{ vars.MEDIA_BASE_URL }}
-          CHECK_SITE: ${{ vars.OVH_LIVE }}
+          CHECK_SITE: ${{ vars.OVH_LIVE == 'true' || needs.ovh.result == 'success' }}
 
       # Reachable files are not yet a working page: open it in a browser, as a visitor does.
       # A failure here means the published gallery is broken: revert the commit that was deployed.
@@ -156,4 +158,4 @@ jobs:
         run: node scripts/smoke-browser.js
         env:
           MEDIA_BASE_URL: ${{ vars.MEDIA_BASE_URL }}
-          CHECK_SITE: ${{ vars.OVH_LIVE }}
+          CHECK_SITE: ${{ vars.OVH_LIVE == 'true' || needs.ovh.result == 'success' }}
