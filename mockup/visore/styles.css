@@ -112,6 +112,12 @@ ol {
   list-style: none;
 }
 
+/* A quick second tap on a control is a second press, not a request to zoom the page. */
+button,
+a {
+  touch-action: manipulation;
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -205,6 +211,25 @@ a {
   color: var(--accent);
 }
 
+/* A key is wider than its ink (its padding, and the space the typeface leaves beside a bracket). At the two ends
+   of a row it is pulled out by that much, so that the brackets stand on the column the text around them keeps. */
+.keys .key:first-child {
+  margin-left: var(--pull, 0);
+}
+
+.keys .key:last-child {
+  margin-right: var(--pull, 0);
+}
+
+.panel__tags {
+  margin-left: -0.3125rem;
+}
+
+.panel__head .key,
+.sheet__top .key:last-child {
+  margin-right: -0.3125rem;
+}
+
 @media (hover: hover) {
   .key:hover {
     color: var(--accent);
@@ -262,13 +287,21 @@ a {
   top: 35%;
   width: 30%;
   height: 30%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(0.75rem) saturate(1.25);
   transform: scale(4.2);
   will-change: opacity, transform;
   opacity: 0;
   transition: opacity 0.7s linear;
+}
+
+/* The blur belongs to this inner element, not to the layer that fades and is scaled. Here it is painted once, when
+   the photograph changes; on the layer itself it would be worked out again at every frame the reel moves, and a
+   device without a strong graphics chip would fall behind the finger. */
+.ambient__light {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(0.75rem) saturate(1.25);
 }
 
 .ambient__layer.is-on {
@@ -303,6 +336,9 @@ a {
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-snap-type: y mandatory;
+  /* The reel only moves up and down. Two fingers may still enlarge the page; a double tap on the photograph
+     must not, because a tap already means something here. */
+  touch-action: pan-y pinch-zoom;
   scrollbar-width: none;
   outline: none; /* its keyboard focus is shown by the brackets, see below */
 }
@@ -392,6 +428,12 @@ a {
 .photo__missing p {
   padding-block: 0.375rem;
   font-size: 0.8125rem;
+}
+
+/* While the page asks for the file again the key stays in its place, at rest. */
+.photo__missing .key[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
 }
 
 /* A landscape photograph can fill a portrait screen lying on its side: the visitor turns the phone. */
@@ -511,7 +553,8 @@ a {
     width 0.34s var(--ease),
     height 0.34s var(--ease),
     color 0.4s linear,
-    opacity 0.2s linear;
+    opacity 0.2s linear,
+    transform 0.3s var(--ease);
 }
 
 .brackets i {
@@ -553,6 +596,13 @@ a {
   opacity: 0.6;
 }
 
+/* While the reel moves the brackets open a little and dim, without anything being measured again:
+   they take their new place when the reel arrives. */
+.brackets.is-moving {
+  opacity: 0.45;
+  transform: scale(1.025);
+}
+
 /* Stopped on a file that did not come: the second colour of the site, and no hunting. */
 .brackets.is-missing {
   color: var(--accent-2);
@@ -561,7 +611,7 @@ a {
 
 .brackets.is-locked {
   color: var(--accent);
-  transition-duration: 0.34s, 0.34s, 0.34s, 0.34s, 0s, 0.2s;
+  transition-duration: 0.34s, 0.34s, 0.34s, 0.34s, 0s, 0.2s, 0.3s;
   animation: lock 0.42s steps(1) 1;
 }
 
@@ -678,6 +728,14 @@ a {
   background-position: center;
 }
 
+/* The frames run dimmed behind the number, which has to be read while the thumb moves. */
+.scrub__preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(6 9 20 / 45%);
+}
+
 .scrub__n {
   position: absolute;
   inset: 0;
@@ -687,7 +745,9 @@ a {
   font: 300 clamp(7rem, 38vw, 15rem) / 1 var(--font-display);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.05em;
-  text-shadow: 0 0 2.5rem rgb(6 9 20 / 60%);
+  text-shadow:
+    0 0 0.75rem rgb(6 9 20 / 90%),
+    0 0 2.5rem rgb(6 9 20 / 60%);
 }
 
 .scrub__title {
@@ -776,6 +836,8 @@ a {
 }
 
 .keys {
+  --pull: -0.3125rem; /* see ".key": the end keys of this row stand on the column */
+
   position: absolute;
   left: calc(var(--gutter) + var(--safe-l));
   right: calc(var(--gutter) + var(--safe-r));
@@ -981,12 +1043,11 @@ body.is-booting .hud {
   white-space: nowrap;
 }
 
+/* The one place where a long title is read in full: it wraps. */
 .panel__title {
   font: 300 1.375rem/1.2 var(--font-display);
   letter-spacing: -0.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .panel__where {
@@ -1041,7 +1102,7 @@ body.is-booting .hud {
 
 .optics__item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.625rem;
   min-width: 0;
 }
@@ -1118,6 +1179,13 @@ body.is-booting .hud {
   padding: var(--safe-t) calc(var(--gutter) + var(--safe-r)) calc(2rem + var(--safe-b)) calc(var(--gutter) + var(--safe-l));
   background: var(--bg);
   color: var(--fg);
+}
+
+/* With the light table open the page behind it is light too: the edge a phone shows when the sheet is pulled past
+   its end, and the browser's own bar (set by the script), do not stay dark around it. */
+html.is-table,
+html.is-table body {
+  background: #f3f0e7;
 }
 
 /* The light theme of the portfolio becomes a light table for the contact sheet. */
@@ -1224,6 +1292,7 @@ html.light .sheet {
 }
 
 .cell button {
+  position: relative;
   display: block;
   width: 100%;
   padding: 0;
@@ -1253,9 +1322,27 @@ html.light .sheet {
   font-variant-numeric: tabular-nums;
 }
 
-.cell.is-current img {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* The frame in view carries the brackets of the finder. Not a ring: a ring is what the keyboard's focus looks like. */
+.cell.is-current button::after {
+  content: '';
+  position: absolute;
+  inset: -0.1875rem -0.1875rem 0.75rem;
+  background:
+    linear-gradient(var(--accent), var(--accent)) left top / 0.75rem 2px,
+    linear-gradient(var(--accent), var(--accent)) left top / 2px 0.75rem,
+    linear-gradient(var(--accent), var(--accent)) right top / 0.75rem 2px,
+    linear-gradient(var(--accent), var(--accent)) right top / 2px 0.75rem,
+    linear-gradient(var(--accent), var(--accent)) left bottom / 0.75rem 2px,
+    linear-gradient(var(--accent), var(--accent)) left bottom / 2px 0.75rem,
+    linear-gradient(var(--accent), var(--accent)) right bottom / 0.75rem 2px,
+    linear-gradient(var(--accent), var(--accent)) right bottom / 2px 0.75rem;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* Under the ring of the keyboard's focus the brackets step aside: the green number still says "this one". */
+.cell.is-current button:focus-visible::after {
+  display: none;
 }
 
 .cell.is-current .cell__n {
@@ -1445,6 +1532,8 @@ html.light .cell img {
   }
 
   .keys {
+    --pull: 0;
+
     left: auto;
     right: calc(2.25rem + var(--safe-r));
     top: calc(var(--safe-t) + 3rem);
@@ -1538,6 +1627,8 @@ html.light .cell img {
   }
 
   .keys {
+    --pull: 0;
+
     top: 0;
     bottom: auto;
     left: auto;
@@ -1679,8 +1770,6 @@ html.light .cell img {
     font-size: 2.5rem;
     line-height: 1.04;
     letter-spacing: -0.035em;
-    white-space: normal;
-    overflow: visible;
   }
 
   .panel__where {
@@ -1873,8 +1962,9 @@ html.light .cell img {
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0s !important;
+    /* None at all, not a very short one: a short one would give a transition to every property of every element,
+       and a size the script reads right after a change would still be the old one. */
+    transition: none !important;
   }
 
   .photo img {

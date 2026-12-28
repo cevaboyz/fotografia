@@ -10,9 +10,10 @@ intorno e non la copre mai.
 
 - **Mirino**: una foto per schermata. Si scorre in verticale, una foto alla volta: basta un colpo di pollice, oppure
   trascinare la foto per un tratto e lasciarla.
-- **Messa a fuoco**: è il momento che dà carattere al tutto. Ogni foto arriva sfocata, le parentesi di fuoco si
-  stringono sull'inquadratura e lampeggiano in verde quando il file è nitido. Lo stato di caricamento e
-  l'effetto coincidono: il verde significa che l'immagine è arrivata davvero.
+- **Messa a fuoco**: è il momento che dà carattere al tutto. Ogni foto arriva sfocata; quando si ferma diventa
+  nitida, le parentesi di fuoco si stringono sull'inquadratura e lampeggiano in verde, una volta. Lo stato di
+  caricamento e l'effetto coincidono: il verde significa che l'immagine è arrivata davvero. Mentre la serie
+  scorre cambia solo il contatore; titolo, dati e luce d'ambiente seguono quando la foto è arrivata.
 - **Scala dei fotogrammi**: sul bordo destro c'è una tacca per ogni foto. Trascinando il dito lungo la scala
   la serie scorre veloce, con il numero del fotogramma in grande.
 - **Dati**: tempo, diaframma, ISO e focale sotto la foto, come in un mirino elettronico. Il pannello `[dati]`
@@ -21,6 +22,8 @@ intorno e non la copre mai.
   diventano un tavolo luminoso.
 - **Solo foto**: toglie lo strumento, anche con un tocco sulla fotografia; un altro tocco lo riporta. Su un
   telefono in verticale una foto orizzontale si corica e riempie lo schermo: basta girare il telefono.
+- **Connessione debole**: se una fotografia non arriva, il fotogramma lo dice sopra l'anteprima sfocata e offre
+  `[riprova]`. Quando la connessione torna, la pagina riprova da sola.
 
 Font, colori e dettagli (logo `AC_`, tasti tra parentesi quadre, linee da 1 px) sono quelli del sito principale.
 
@@ -49,6 +52,8 @@ Tastiera: frecce per muoversi, `p` provini, `d` dati, `f` solo foto, `Esc` per t
 - Tutte le prove sono state fatte con Chromium su un computer: nessun telefono vero, né Safari né Firefox.
 - Lo scorrimento con il trackpad è stato provato solo con una simulazione dell'inerzia.
 - La fluidità dipende dal dispositivo: qui non si può misurare su un telefono reale.
+- Safari segnala la fine dello scorrimento solo dalla versione 26.2: sugli iPhone meno aggiornati la pagina usa
+  un'attesa al suo posto, provata qui solo in simulazione.
 
 ## Cosa servirebbe per portarlo in produzione
 

@@ -42,6 +42,9 @@ const SIDE_MIN = 200;
 
 // A thumb that drags a frame this share of its height and lets go means "next", even without a flick.
 const ASSIST_MIN = 0.12;
+// ...unless it came back this many pixels from its furthest point: then the visitor changed their mind.
+// A fingertip that rolls a little as it leaves the glass comes back less than this.
+const RETREAT = 10;
 
 const el = {
   finder: $('[data-finder]'),
@@ -68,6 +71,7 @@ const el = {
   ambient: $$('[data-ambient]'),
   panel: $('[data-panel]'),
   panelKey: $('[data-toggle-panel][aria-controls]'),
+  themeColor: $('meta[name="theme-color"]'),
   sheet: $('[data-sheet]'),
   strip: $('[data-strip]'),
   tags: $('[data-tags]'),
@@ -81,9 +85,14 @@ const state = {
   index: 0,
   filter: '',
   frameHeight: 1,
+  shown: null, // the photograph the instrument is on: it follows the frame in view when the reel arrives
   moving: false, // the reel is travelling between two frames
   touching: false, // a finger is on the reel
-  pending: null, // where a run of key presses is heading
+  pending: null, // the frame a ride this page asked for is heading to
+  keep: null, // { index, until }: a frame the page put the reel on, held against the browser for a moment
+  assisted: false, // the ride in flight took over from the browser's snap after a drag
+  heading: null, // the frame a gesture or a command is taking the reel to; null at rest, and when only the browser knows
+  way: 0, // which way the reel last moved: 1 forward, -1 back, 0 at rest
   clean: false, // only the photograph, no instrument
   panel: false,
   resumePanel: false, // the data panel was open when the instrument was put away
@@ -98,10 +107,13 @@ const state = {
 
 const current = () => state.set[state.index];
 
+// A theme is stored as a slug ("bianco-e-nero") and written as words.
+const themeName = (tag) => tag.replaceAll('-', ' ');
+
 // What a screen reader hears about the frame in view.
 const spoken = () => {
   const photo = current();
-  const missing = photo.frame.classList.contains('is-missing') ? '. Il file non è arrivato: riprova.' : '';
+  const missing = photo.frame.classList.contains('is-missing') ? '. La fotografia non è arrivata: riprova.' : '';
   return `Fotografia ${state.index + 1} di ${state.set.length}: ${photo.title}${missing}`;
 };
 
@@ -182,13 +194,15 @@ function dateAndTime(takenAt) {
 }
 
 // "dall'8 agosto al 27 ottobre 2026": Italian elides the preposition before a number that starts with a vowel sound
-// (8 and 11), and the year is said once when both dates share it.
+// (8 and 11), and the year is said once when both dates share it. So is the month: "dal 3 al 27 agosto 2026".
 function dateSpan(first, last) {
   const elided = (day) => day === '8' || day === '11';
   const a = dateParts(first);
   const b = dateParts(last);
   if (first.slice(0, 10) === last.slice(0, 10)) return `${elided(a.day) ? "l'" : 'il '}${shortDate(first)}`;
-  const from = `${elided(a.day) ? "dall'" : 'dal '}${a.day}\u00a0${a.month}${a.year === b.year ? '' : `\u00a0${a.year}`}`;
+  const sameYear = a.year === b.year;
+  const sameMonth = sameYear && a.month === b.month;
+  const from = `${elided(a.day) ? "dall'" : 'dal '}${a.day}${sameMonth ? '' : `\u00a0${a.month}`}${sameYear ? '' : `\u00a0${a.year}`}`;
   return `${from} ${elided(b.day) ? "all'" : 'al '}${shortDate(last)}`;
 }
 
@@ -230,8 +244,12 @@ function buildFrame(photo) {
   img.draggable = false;
   img.addEventListener('load', () => {
     frame.classList.add('is-loaded');
-    if (current() !== photo) return;
-    // The file of the frame in view has arrived: it turns sharp, and the brackets confirm if the reel is at rest.
+    // A file that had been given up for missing has arrived after all: the connection is back, the visitor asked
+    // again, or the browser chose another size after a turn of the phone.
+    if (frame.classList.contains('is-missing')) found(photo);
+    // The file of the photograph the instrument is on has arrived: it turns sharp, and the brackets confirm
+    // if the reel is at rest. For any other frame nothing happens now: it will be focused when the reel gets there.
+    if (state.shown !== photo) return;
     if (state.moving) sharpen();
     else lock();
   });
@@ -273,6 +291,8 @@ function setSources(photo) {
 
 // A file that does not arrive is asked for once more. If it fails again the frame says so, over its blurred preview,
 // and offers to try again: on a weak connection a frame must not look as if it were loading for ever.
+let retriedAt = -Infinity; // when the visitor last pressed [riprova]
+
 function fileFailed(photo) {
   // A sharper file for a new size failed, but one is already on screen: it stays.
   if (photo.frame.classList.contains('is-loaded')) return;
@@ -287,17 +307,30 @@ function fileFailed(photo) {
     key.type = 'button';
     key.addEventListener('click', (event) => {
       event.stopPropagation(); // a tap on this key is not a tap on the photograph
+      // While the file is being asked for the key stays where it is, and takes the taps of an impatient thumb.
+      if (key.getAttribute('aria-disabled') === 'true') return;
+      retriedAt = performance.now();
       retry(photo);
-      // The key goes away with the notice: keep the keyboard on the photographs.
-      el.reel.focus({ preventScroll: true });
+      if (state.shown === photo) el.live.textContent = 'Riprovo a caricare la fotografia.';
     });
-    photo.missing.append(node('p', '', 'Il file non è arrivato'), key);
+    photo.missing.append(node('p', '', 'La fotografia non è arrivata'), key);
     photo.box.append(photo.missing);
+    photo.retryKey = key;
   }
+  asking(photo, false);
+  // Only the frame in view offers its key to the Tab key: one in a frame nearby would pull the reel to itself.
+  photo.retryKey.tabIndex = state.shown === photo ? 0 : -1;
   photo.frame.classList.add('is-missing');
-  if (current() !== photo) return;
+  if (state.shown !== photo) return;
   el.live.textContent = spoken();
   lock();
+}
+
+// The notice of a missing file, while the file is being asked for again: it stays, and its key says so.
+function asking(photo, on) {
+  if (!photo.retryKey) return;
+  photo.retryKey.textContent = on ? 'riprovo…' : 'riprova';
+  photo.retryKey.setAttribute('aria-disabled', String(on));
 }
 
 function askAgain(photo) {
@@ -305,19 +338,31 @@ function askAgain(photo) {
   photo.img.setAttribute('src', photo.img.getAttribute('src'));
 }
 
+// Another round of asking. The notice stays up meanwhile: it goes when the file arrives.
 function retry(photo) {
   photo.tries = 0;
-  photo.frame.classList.remove('is-missing');
+  asking(photo, true);
   askAgain(photo);
-  if (current() === photo) lock();
 }
 
-// Load the frame in view and its neighbours, so that the next one is already there when the visitor moves.
+// The file of a frame that said it was missing has arrived.
+function found(photo) {
+  // The key is about to go with the notice: keep the keyboard on the photographs.
+  if (photo.missing?.contains(document.activeElement)) el.reel.focus({ preventScroll: true });
+  photo.tries = 0;
+  photo.frame.classList.remove('is-missing');
+  asking(photo, false);
+  if (state.shown === photo && state.view === 'mirino' && !state.clean) el.live.textContent = spoken();
+}
+
 function loadAround(index) {
   for (let i = index - 1; i <= index + 2; i += 1) if (state.set[i]) setSources(state.set[i]);
 }
 
-function layout() {
+// Give every photograph its size. "place" also puts the reel back on the frame in view: needed when frames have
+// come or gone or the index has been moved. When only the room around the photograph changes (a panel, the
+// instrument put away) the reel is where it should be, and whatever is moving it is left to finish.
+function layout(place = false) {
   if (!state.set.length) return;
   const portraitScreen = innerHeight > innerWidth;
 
@@ -331,9 +376,16 @@ function layout() {
     }
   }
 
+  // Every frame of the same shape has the same stage: measure one of each first, then write them all.
+  // Measuring each frame after writing the one before would make the browser lay the page out forty times.
+  const stages = {};
   for (const photo of state.set) {
-    const stageWidth = photo.stage.clientWidth;
-    const stageHeight = photo.stage.clientHeight;
+    const shape = photo.ratio < 1 ? 'tall' : 'wide';
+    stages[shape] ??= { width: photo.stage.clientWidth, height: photo.stage.clientHeight };
+    if (stages.tall && stages.wide) break;
+  }
+  for (const photo of state.set) {
+    const { width: stageWidth, height: stageHeight } = stages[photo.ratio < 1 ? 'tall' : 'wide'];
     // With the instrument off, a landscape photograph fills a portrait screen lying on its side.
     const turned = state.clean && portraitScreen && photo.ratio > 1;
     const scale = turned
@@ -349,10 +401,31 @@ function layout() {
   }
   // The exact height, fractions included: on many phones a screen is not a whole number of pixels tall,
   // and forty frames of rounding would add up to a visible offset.
-  state.frameHeight = el.reel.getBoundingClientRect().height || 1;
-  el.reel.scrollTo({ top: state.index * state.frameHeight, behavior: 'instant' });
+  const height = el.reel.getBoundingClientRect().height || 1;
+  const resized = height !== state.frameHeight;
+  state.frameHeight = height;
+  let placed = false;
+  if (place) {
+    cutTo(state.index);
+    placed = true;
+  } else if (resized) {
+    if (state.pending != null) {
+      // A ride is on its way: it goes on to its frame, which is now somewhere else.
+      ride(state.pending, state.assisted);
+    } else {
+      // The reel goes back onto its photograph. If a gesture was taking it to the next one (a flick, and then the
+      // phone is turned before the reel has got far), that is the photograph it goes to.
+      const to = state.heading ?? state.index;
+      if (to !== state.index) select(to);
+      cutTo(to);
+      placed = true;
+    }
+  }
   loadAround(state.index);
-  placeBrackets(current(), REST);
+  // The instrument turns to the frame in view when the reel has just been put on it or is resting on it;
+  // if the reel is on its way, it will when the reel arrives.
+  if (placed || !state.moving) arrive();
+  placeBrackets(state.shown, el.brackets.classList.contains('is-seeking') ? seekMargin() : REST);
   shapeHud();
 }
 
@@ -379,7 +452,7 @@ function placeBrackets(photo, margin) {
 // On wide screens the instrument arranges itself around the shape of the photograph in view:
 // beside a portrait one when there is room, under it otherwise. The title takes the size that fits.
 function shapeHud() {
-  const photo = current();
+  const photo = state.shown ?? current();
   if (!photo) return;
   const beside = photo.ratio < 1 && !el.finder.classList.contains('is-narrow');
   el.hud.dataset.shape = beside ? 'tall' : 'wide';
@@ -407,7 +480,7 @@ function shapeHud() {
 let lockTimer = 0;
 
 function sharpen() {
-  const photo = current();
+  const photo = state.shown;
   if (!photo) return false;
   for (const other of state.set) if (other !== photo) other.frame.classList.remove('is-sharp');
   const ready = photo.frame.classList.contains('is-loaded');
@@ -420,12 +493,12 @@ function seek() {
   el.brackets.classList.remove('is-locked');
   el.brackets.classList.add('is-seeking');
   // Hunting for a file that is on its way, or stopped on one that did not come.
-  el.brackets.classList.toggle('is-missing', Boolean(current()?.frame.classList.contains('is-missing')));
-  placeBrackets(current(), seekMargin());
+  el.brackets.classList.toggle('is-missing', Boolean(state.shown?.frame.classList.contains('is-missing')));
+  placeBrackets(state.shown, seekMargin());
 }
 
 function lock() {
-  const photo = current();
+  const photo = state.shown;
   if (!photo) return;
   if (!sharpen()) {
     // Still hunting: the file is not here yet, the blurred preview stays and the brackets stay loose.
@@ -474,7 +547,7 @@ function renderHud() {
 
   roll(el.countNow, pad(state.index + 1));
   el.countTotal.textContent = pad(total);
-  el.mark.style.top = `${total > 1 ? (state.index / (total - 1)) * 100 : 50}%`;
+  placeMark(state.index);
   el.scale.setAttribute('aria-valuenow', String(state.index + 1));
   el.scale.setAttribute('aria-valuetext', `Fotografia ${state.index + 1} di ${total}: ${photo.title}`);
   el.live.textContent = spoken();
@@ -484,49 +557,114 @@ function renderHud() {
   if (state.panel) fillPanel(photo);
 }
 
+// The mark on the frame scale.
+function placeMark(index) {
+  const total = state.set.length;
+  el.mark.style.top = `${total > 1 ? (index / (total - 1)) * 100 : 50}%`;
+}
+
 function ambient(photo) {
   if (!photo.lqip) return;
   state.ambientSide ^= 1;
   const show = el.ambient[state.ambientSide];
   const hide = el.ambient[state.ambientSide ^ 1];
-  show.style.backgroundImage = `url("${photo.lqip}")`;
+  show.firstElementChild.style.backgroundImage = `url("${photo.lqip}")`;
   show.classList.add('is-on');
   hide.classList.remove('is-on');
 }
 
 // ---------------------------------------------------------------- moving through the series
 
+// Who moves the reel matters. A finger, and the flick or snap the browser adds when it lifts, are the visitor's.
+// A ride is a smooth scroll this page asked for (keys, wheel, a drag helped along). A cut puts the reel on a frame
+// at once (the frame scale, the contact sheet, a phone that is turned).
+//
+// Two things were learned by measuring, and they shape everything below.
+// 1. Work on the page while the browser is carrying the reel makes the browser overshoot its snap and pass a
+//    frame. So while the reel moves only the counter and the mark on the scale follow it; the instrument turns
+//    to a photograph when the reel arrives on it.
+// 2. The browser does not let go of the reel when the page cuts to another frame: it carries on to where it was
+//    going, whatever is tried to stop it. A cut holds only if it is made again at every scroll event until the
+//    reel rests.
+
 let settleTimer = 0;
 let pendingTimer = 0;
 let homing = 0;
 let seenAt = null; // where the reel was at the last look, to tell rest from a quiet moment
 let stillFor = 0; // how many looks in a row found it there
+let lastStep = -Infinity; // when the last step of a run of keys or wheel was asked for
 
+const topOf = (index) => index * state.frameHeight;
+const offFrame = () => Math.abs(el.reel.scrollTop - topOf(state.index)) > 2;
+
+// Another frame fills most of the finder. This runs while the reel moves: it only moves the counter and the mark.
 function select(index) {
   if (index === state.index) return;
   state.index = index;
   el.finder.classList.add('has-moved');
+  roll(el.countNow, pad(index + 1));
+  placeMark(index);
+}
+
+// The reel is on a frame: the instrument turns to that photograph, unless it is on it already.
+function arrive(again = false) {
+  const photo = current();
+  if (!photo) return;
+  const changed = state.shown !== photo;
+  if (!changed && !again) return;
+  const left = state.shown;
+  state.shown = photo;
+  // The key of a missing file belongs to the keyboard only in the frame in view.
+  if (left?.retryKey) left.retryKey.tabIndex = -1;
+  if (photo.retryKey) photo.retryKey.tabIndex = 0;
   // A file that failed while it was being fetched ahead gets another chance now that the visitor is here.
-  if (current().frame.classList.contains('is-missing')) retry(current());
+  if (changed && photo.frame.classList.contains('is-missing')) retry(photo);
   renderHud();
-  loadAround(index);
-  seek();
+  if (changed) seek();
   sharpen();
 }
 
-// The reel has come to rest on the frame in view.
+// The reel has come to rest on the frame in view: its file and its neighbours' are asked for, and the brackets confirm.
 function rest() {
+  // A run of key presses or wheel steps may not be over yet: frames it only passes through are neither loaded
+  // nor confirmed. Look again when no step has come for a moment.
+  if (performance.now() - lastStep < 150) {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle, 150);
+    return;
+  }
+  // Nor is it rest when a ride to another frame has been asked for and has not begun: the browser reports the end
+  // of the scroll that came before it. (A ride that never begins is forgotten after a moment.)
+  if (state.pending != null && state.pending !== state.index) {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle, 150);
+    return;
+  }
   homing = 0;
   seenAt = null;
   state.moving = false;
+  state.heading = null; // nothing is taking the reel anywhere
+  state.way = 0;
+  el.brackets.classList.remove('is-moving');
   // A run of key presses is over only when the reel has reached the frame it was heading for.
   if (state.pending === state.index) state.pending = null;
+  arrive();
+  loadAround(state.index);
   lock();
 }
 
-// The reel must rest on a whole frame. A cut made while it was still sliding can leave it a little off:
-// bring it home, and look again when it gets there. Twice at most: if the browser will not hold it there,
-// take the frame as it lies rather than push against it for ever.
+// Put the reel on a frame at once. If it was moving, the browser may still be carrying it somewhere else:
+// then the frame is held for a moment, and onScroll puts the reel back on it as often as the browser takes it away.
+function cutTo(index) {
+  state.pending = null;
+  state.heading = index;
+  state.keep = state.moving ? { index, until: performance.now() + 1200 } : null;
+  el.reel.scrollTo({ top: topOf(index), behavior: 'instant' });
+}
+
+// The reel must rest on a whole frame. If it stands still anywhere else, bring it home and look again when it
+// gets there. Twice at most: if the browser will not hold it there, take the frame as it lies rather than push
+// against it for ever.
 function bringHome() {
   if (homing >= 2) {
     rest();
@@ -534,12 +672,11 @@ function bringHome() {
   }
   homing += 1;
   seenAt = null;
-  el.reel.scrollTo({ top: state.index * state.frameHeight, behavior: reduced.matches ? 'instant' : 'smooth' });
+  state.keep = null;
+  el.reel.scrollTo({ top: topOf(state.index), behavior: reduced.matches ? 'instant' : 'smooth' });
   clearTimeout(settleTimer);
   settleTimer = setTimeout(settle, 160);
 }
-
-const offFrame = () => Math.abs(el.reel.scrollTop - state.index * state.frameHeight) > 2;
 
 // Has the reel stopped? Asked a moment after its last news, and again until the answer is sure.
 function settle() {
@@ -560,10 +697,11 @@ function settle() {
     return;
   }
   // Still, but not on a whole frame. A ride that was asked for may not have begun yet on a slow page, and where
-  // the browser reports the end of a scroll that report is the one to trust: give both the time to come.
+  // the browser reports the end of a scroll that report is the one to trust: give both the time to come. Without
+  // either, a slow page can still show the same position twice while the reel is moving: look a few times more.
   stillFor += 1;
   const riding = state.pending != null && state.pending !== state.index;
-  if (stillFor < (riding || 'onscrollend' in window ? 8 : 1)) {
+  if (stillFor < (riding || 'onscrollend' in window ? 8 : 4)) {
     clearTimeout(settleTimer);
     settleTimer = setTimeout(settle, 90);
     return;
@@ -580,14 +718,47 @@ function onScrollEnd() {
   rest();
 }
 
+let lastTop = 0; // where the reel was at its last news
+
 function onScroll() {
   // Under the contact sheet the finder only follows what the sheet decides.
   if (state.scrubbing || state.resizing || state.view !== 'mirino') return;
-  state.moving = true;
-  const position = el.reel.scrollTop / state.frameHeight;
+  const top = el.reel.scrollTop;
+  if (top !== lastTop) {
+    state.way = Math.sign(top - lastTop);
+    lastTop = top;
+  }
+  if (!state.touching) {
+    const now = performance.now();
+    if (state.pending != null) {
+      // A ride has reached its frame. One that took the reel from the browser's own snap is held there for a
+      // moment, like a cut: the browser sometimes goes back to finish what it was doing.
+      if (Math.abs(top - topOf(state.pending)) < 1) {
+        state.keep = state.assisted ? { index: state.pending, until: now + 600 } : null;
+        state.pending = null;
+      }
+    } else if (state.keep) {
+      if (now > state.keep.until) {
+        state.keep = null;
+      } else if (Math.abs(top - topOf(state.keep.index)) > 1) {
+        // The browser is still carrying the reel to where it was going before the page moved it: take it back,
+        // for as long as it insists.
+        state.keep.until = Math.max(state.keep.until, now + 400);
+        el.reel.scrollTo({ top: topOf(state.keep.index), behavior: 'instant' });
+        return;
+      }
+    }
+  }
+  if (!state.moving) {
+    state.moving = true;
+    el.brackets.classList.add('is-moving');
+  }
+  const position = top / state.frameHeight;
   const nearest = clamp(Math.round(position), 0, state.set.length - 1);
   // A little hysteresis, so that a finger resting halfway does not flicker between two frames.
   if (nearest !== state.index && Math.abs(position - state.index) > 0.56) select(nearest);
+  // Exactly on a frame, with no finger on the glass: the reel has arrived, even before it is known to rest.
+  if (!state.touching && Math.abs(top - topOf(state.index)) < 1) arrive();
   clearTimeout(settleTimer);
   settleTimer = setTimeout(settle, 120);
 }
@@ -603,50 +774,69 @@ function go(index) {
 
 // A smooth ride to a frame nearby. Where it is heading is remembered until it gets there, so that the next step
 // starts from there and a slow start is not taken for rest.
-function ride(target) {
+function ride(target, assisted = false) {
   state.pending = target;
+  state.heading = target;
+  state.assisted = assisted; // it takes over from the browser's own snap after a drag
+  state.keep = null;
   // Whatever happens to the scroll, a heading that is not reached is forgotten after a moment.
   clearTimeout(pendingTimer);
   pendingTimer = setTimeout(() => {
     state.pending = null;
   }, 1500);
-  el.reel.scrollTo({ top: target * state.frameHeight, behavior: reduced.matches ? 'instant' : 'smooth' });
+  el.reel.scrollTo({ top: topOf(target), behavior: reduced.matches ? 'instant' : 'smooth' });
 }
 
-// One step from where a run of key presses is heading, not from where the reel happens to be:
-// five quick presses move five frames.
-const step = (delta) => go((state.pending ?? state.index) + delta);
+// One step from where the reel is heading (a run of key presses, a flick still on its way), not from where it
+// happens to be: five quick presses move five frames.
+function step(delta) {
+  lastStep = performance.now();
+  go((state.pending ?? state.heading ?? state.index) + delta);
+}
 
+// Cut to a frame: the reel, the counter and the instrument change together.
 function jump(index) {
   if (!state.set.length) return;
   const target = clamp(index, 0, state.set.length - 1);
   clearTimeout(settleTimer);
-  el.reel.scrollTo({ top: target * state.frameHeight, behavior: 'instant' });
-  if (target !== state.index) select(target);
-  else renderHud();
-  state.moving = false;
-  state.pending = null;
-  lock();
-  // A cut made while the reel was still sliding can land a little off the frame: look again in a moment and,
-  // if nothing else has taken the reel since, put it right.
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      if (state.pending != null || state.touching || state.scrubbing || state.view !== 'mirino' || !offFrame()) return;
-      el.reel.scrollTo({ top: state.index * state.frameHeight, behavior: 'instant' });
-    }),
-  );
+  cutTo(target);
+  select(target);
+  arrive();
+  // Rest, with its confirmation, follows at once unless this cut is one of a run.
+  settleTimer = setTimeout(settle, 60);
 }
 
 // Native snapping only moves on when a frame is flicked or dragged past its middle. A thumb that drags a clear
-// part of the way and lets go also means "next": when the browser is about to slide back, take it there.
+// part of the way and lets go also means "next": when the browser does not take the reel there, the page does.
+//
+// "Next" is counted from the frame the reel was going to, not from where it happens to be. A finger that catches
+// the reel on its way finds it between two frames, and the browser then only lets it finish the way it was on:
+// the gesture would be lost. So each gesture adds one to the frame the last one was for, and ten quick flicks are
+// ten frames. The page only ever takes the reel forward to that frame: it never takes it back from one the
+// browser has carried it past.
 function bindTouch() {
-  let touch = null;
+  let touch = null; // the finger on the reel: the frame it started from, where it came down, how far it has gone
+  let lookTimer = 0;
+  let owed = null; // the frame the last gesture was for, while the page is still watching whether the reel gets there
   el.reel.addEventListener(
     'touchstart',
     (event) => {
       state.touching = true;
+      // The reel is the visitor's now: a ride in flight ends under the finger, and nothing the page was holding
+      // or waiting for stands in the way. (Where the ride was going is remembered in state.heading.)
+      state.keep = null;
+      state.pending = null;
+      clearTimeout(pendingTimer);
+      clearTimeout(lookTimer);
       const one = event.touches.length === 1 && !state.scrubbing;
-      touch = one ? { top: el.reel.scrollTop, lastY: event.touches[0].clientY, prevY: event.touches[0].clientY } : null;
+      // The frame this gesture starts from: the one the gesture just before it was for, or the one the reel is
+      // heading for, or the one it is resting on. When the reel is moving and only the browser knows where to, it
+      // is the next whole frame the way the reel is going: that is where snapping takes it.
+      const position = el.reel.scrollTop / state.frameHeight;
+      const natural = state.way > 0 ? Math.ceil(position - 0.05) : state.way < 0 ? Math.floor(position + 0.05) : Math.round(position);
+      const from = owed ?? (state.moving ? (state.heading ?? natural) : Math.round(position));
+      owed = null;
+      touch = one ? { from, height: state.frameHeight, y: event.touches[0].clientY, far: 0 } : null;
     },
     { passive: true },
   );
@@ -654,8 +844,10 @@ function bindTouch() {
     'touchmove',
     (event) => {
       if (!touch) return;
-      touch.prevY = touch.lastY;
-      touch.lastY = event.touches[0].clientY;
+      // How far the finger has gone, up being forward. The finger, not the reel: the reel can move under a finger
+      // that is only tapping, when a ride is in flight.
+      const moved = touch.y - event.touches[0].clientY;
+      if (Math.abs(moved) > Math.abs(touch.far)) touch.far = moved;
     },
     { passive: true },
   );
@@ -667,27 +859,45 @@ function bindTouch() {
       // If the reel does not move again after the finger lifts, it still has to settle.
       clearTimeout(settleTimer);
       settleTimer = setTimeout(settle, 160);
-      if (!touch) return;
       const start = touch;
       touch = null;
+      // Where the reel goes from here is the browser's business, unless this was a clear gesture for the next frame.
+      state.heading = null;
+      if (!start) return;
       const height = state.frameHeight;
-      const moved = el.reel.scrollTop - start.top;
+      // The screen changed size under the finger (a phone that was turned): what was measured before the turn
+      // cannot be compared with what is measured after it.
+      if (start.height !== height || state.resizing) return;
+      const moved = start.y - (event.changedTouches[0]?.clientY ?? start.y);
+      const far = Math.abs(moved) > Math.abs(start.far) ? moved : start.far;
       if (Math.abs(moved) < height * ASSIST_MIN) return; // a tap or a hesitation: nothing to add
+      // The finger came back from its furthest point: the visitor changed their mind.
+      if (Math.sign(far) !== Math.sign(moved) || Math.abs(far) - Math.abs(moved) >= RETREAT) return;
       const direction = Math.sign(moved);
-      // The finger turned back before lifting: the visitor changed their mind.
-      const lastStep = start.prevY - start.lastY;
-      if (Math.abs(lastStep) > 2 && Math.sign(lastStep) !== direction) return;
-      const target = clamp(Math.round(start.top / height) + direction, 0, state.set.length - 1);
-      const lifted = el.reel.scrollTop;
-      // Give the browser a moment: if its own fling is already carrying the reel that way, leave it alone.
-      setTimeout(() => {
+      const target = clamp(start.from + direction, 0, state.set.length - 1);
+      state.heading = target;
+      owed = target;
+      // Give the browser a moment. While its own flick is carrying the reel towards the frame, leave it alone and
+      // look again: a flick can run out, or stop one frame short, without getting there. When the reel is no longer
+      // being carried and is not there, take it there.
+      let seen = el.reel.scrollTop;
+      const until = performance.now() + 1200;
+      const look = () => {
+        owed = null;
+        // Not if the visitor has done something else in the meantime.
+        if (state.touching || state.scrubbing || state.pending != null || state.view !== 'mirino' || state.frameHeight !== height) return;
         const now = el.reel.scrollTop;
-        const carried = Math.sign(now - lifted) === direction && Math.abs(now - lifted) > 6;
-        const there = Math.abs(now - target * height) < 2;
-        // Nor if the finger is back on the glass, or the visitor has gone elsewhere in the meantime.
-        if (carried || there || state.touching || state.scrubbing || state.view !== 'mirino') return;
-        ride(target);
-      }, 70);
+        if ((now - target * height) * direction > -2) return; // there, or past it
+        const gained = (now - seen) * direction;
+        seen = now;
+        if (gained > 6 && performance.now() < until) {
+          owed = target;
+          lookTimer = setTimeout(look, 170);
+          return;
+        }
+        ride(target, true);
+      };
+      lookTimer = setTimeout(look, 70);
     },
     { passive: true },
   );
@@ -695,7 +905,9 @@ function bindTouch() {
     'touchcancel',
     () => {
       touch = null;
+      owed = null;
       state.touching = false;
+      state.heading = null;
       clearTimeout(settleTimer);
       settleTimer = setTimeout(settle, 160);
     },
@@ -744,7 +956,7 @@ function scrubTo(index) {
   el.scrubTitle.textContent = photo.title;
   // The counter in the bar says the same number as the large one, without its rolling: the thumb is faster than that.
   el.countNow.replaceChildren(node('span', 'roll__cur', pad(index + 1)));
-  el.mark.style.top = `${state.set.length > 1 ? (index / (state.set.length - 1)) * 100 : 50}%`;
+  placeMark(index);
   placeBrackets(photo, seekMargin());
 }
 
@@ -798,7 +1010,7 @@ function setClean(on) {
   clearTimeout(cueTimer);
   el.cue.classList.toggle('is-on', on);
   if (on) cueTimer = setTimeout(() => el.cue.classList.remove('is-on'), 2400);
-  el.live.textContent = on ? 'Solo la fotografia. Un tocco, o il tasto Esc, riporta il mirino.' : `Mirino. ${spoken()}`;
+  el.live.textContent = on ? 'Solo la fotografia. Esc, un clic o un tocco riportano il mirino.' : `Mirino. ${spoken()}`;
   layout();
   if (stranded) el.reel.focus({ preventScroll: true });
   if (resume) setPanel(true);
@@ -813,6 +1025,7 @@ function setPanel(on) {
     setClean(false);
   }
   const hadFocus = el.panel.contains(document.activeElement);
+  const fromKey = document.activeElement === el.panelKey;
   state.panel = on;
   el.panel.hidden = !on;
   el.finder.classList.toggle('has-panel', on);
@@ -825,6 +1038,8 @@ function setPanel(on) {
   else el.finder.style.removeProperty('--foot');
   layout();
   if (on) markMore();
+  // On a phone the key that opened the panel is now under it: the keyboard goes to the key that closes it.
+  if (on && stacked && fromKey) $('[data-toggle-panel]', el.panel).focus({ preventScroll: true });
   if (!on && hadFocus) el.panelKey.focus({ preventScroll: true });
 }
 
@@ -835,7 +1050,7 @@ function markMore() {
 
 function fillPanel(photo) {
   if (!photo) return;
-  $('[data-p-file]', el.panel).textContent = `${photo.id}.jpg`;
+  $('[data-p-file]', el.panel).textContent = photo.id;
   $('[data-p-title]', el.panel).textContent = photo.title;
   $('[data-p-where]', el.panel).textContent =
     [photo.location, dateAndTime(photo.takenAt)].filter(Boolean).join(', ') || 'senza luogo né data';
@@ -857,8 +1072,16 @@ function fillPanel(photo) {
   );
 
   const gear = [photo.exif.camera, photo.exif.lens].filter(Boolean).join(', ');
-  const same = photo.exif.focal35 && photo.exif.focal35 !== photo.exif.focal ? `${photo.exif.focal35} su pieno formato` : '';
-  $('[data-p-gear]', el.panel).textContent = [gear, same].filter(Boolean).join('. ') || 'Per questa fotografia non ci sono dati di scatto.';
+  // The number stays on one line with its unit, as in the read-out.
+  const same =
+    photo.exif.focal35 && photo.exif.focal35 !== photo.exif.focal
+      ? `Equivale a ${photo.exif.focal35.replace(/\s+/g, '\u00a0')} su pieno formato`
+      : '';
+  $('[data-p-gear]', el.panel).textContent =
+    [gear, same]
+      .filter(Boolean)
+      .map((part) => `${part}.`)
+      .join(' ') || 'Per questa fotografia non ci sono dati di scatto.';
 
   drawOptics(photo);
   drawHistogram(photo);
@@ -867,9 +1090,9 @@ function fillPanel(photo) {
   $('[data-p-tags]', el.panel).replaceChildren(
     ...photo.tags.map((tag) => {
       const item = node('li');
-      const button = node('button', 'key', tag);
+      const button = node('button', 'key', themeName(tag));
       button.type = 'button';
-      button.setAttribute('aria-label', `${tag}: apri i provini su questo tema`);
+      button.setAttribute('aria-label', `${themeName(tag)}: apri i provini su questo tema`);
       button.addEventListener('click', () => openSheet(tag));
       item.append(button);
       return item;
@@ -976,11 +1199,11 @@ async function drawHistogram(photo) {
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-// With a theme on, the sheet says what the frames left in the dark are and what choosing one does.
+// With a theme on, the sheet says what the frames that went out are and what choosing one does.
 function renderStats() {
   if (!state.facts) return;
   el.stats.textContent = state.filter
-    ? `${count(state.set.length, 'fotogramma', 'fotogrammi')} su ${state.photos.length} per il tema «${state.filter}». Gli altri restano in ombra: sceglierne uno toglie il filtro.`
+    ? `${count(state.set.length, 'fotogramma', 'fotogrammi')} su ${state.photos.length} per il tema «${themeName(state.filter)}». Gli altri restano spenti: sceglierne uno toglie il filtro.`
     : state.facts;
 }
 
@@ -1007,8 +1230,8 @@ function buildSheet() {
     return button;
   };
   el.tags.replaceChildren(
-    tagButton('', 'tutte', state.photos.length),
-    ...[...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag, count]) => tagButton(tag, tag, count)),
+    tagButton('', 'tutti', state.photos.length),
+    ...[...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag, count]) => tagButton(tag, themeName(tag), count)),
   );
 
   el.strip.replaceChildren(
@@ -1026,6 +1249,7 @@ function buildSheet() {
       thumb.width = photo.width;
       thumb.height = photo.height;
       if (photo.lqip) thumb.style.backgroundImage = `url("${photo.lqip}")`;
+      thumb.addEventListener('error', () => thumbFailed(photo));
       thumb.src = photo.webp[0].url;
       button.append(thumb, node('span', 'cell__n', pad(i + 1)));
       button.addEventListener('click', () => pickFromSheet(photo));
@@ -1034,6 +1258,51 @@ function buildSheet() {
       return cell;
     }),
   );
+}
+
+// A thumbnail that does not arrive is asked for once more, then gives way to the blurred preview behind it: a
+// contact sheet must not show the browser's mark for a broken image. It is asked for again when the connection
+// comes back and when the sheet is opened again.
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+function thumbFailed(photo) {
+  if (photo.thumbMissing) return;
+  photo.thumbTries = (photo.thumbTries ?? 0) + 1;
+  if (photo.thumbTries < 2) {
+    setTimeout(() => {
+      photo.thumb.src = photo.webp[0].url;
+    }, 1500);
+    return;
+  }
+  photo.thumbMissing = true;
+  photo.thumb.src = BLANK;
+}
+
+function retryThumbs() {
+  for (const photo of state.photos) {
+    if (!photo.thumbMissing) continue;
+    photo.thumbMissing = false;
+    photo.thumbTries = 0;
+    photo.thumb.src = photo.webp[0].url;
+  }
+}
+
+// The chosen theme is brought into view in its row, which scrolls sideways on a phone.
+function showChosenTag() {
+  const chosen = $('.tag[aria-pressed="true"]', el.tags);
+  if (!chosen || el.sheet.hidden) return;
+  const row = el.tags.getBoundingClientRect();
+  const box = chosen.getBoundingClientRect();
+  const room = parseFloat(getComputedStyle(el.tags).paddingLeft) || 16;
+  if (box.left < row.left + room) el.tags.scrollLeft -= row.left + room - box.left;
+  else if (box.right > row.right - room) el.tags.scrollLeft += box.right - (row.right - room);
+}
+
+// The browser's own bar and the edge of the page take the colour of the table while the contact sheet is open.
+function paintChrome() {
+  const table = state.view === 'provini' && document.documentElement.classList.contains('light');
+  document.documentElement.classList.toggle('is-table', table);
+  if (el.themeColor) el.themeColor.content = table ? '#f3f0e7' : '#060914';
 }
 
 function setFilter(tag) {
@@ -1047,15 +1316,18 @@ function setFilter(tag) {
   }
   state.index = Math.max(0, state.set.indexOf(keep));
   for (const button of $$('.tag', el.tags)) button.setAttribute('aria-pressed', String(button.dataset.tag === tag));
+  showChosenTag();
+  // With one frame there is nowhere to scroll to: the cue that says "scorri" stays away.
+  if (state.set.length < 2) el.finder.classList.add('has-moved');
   el.chip.hidden = !tag;
   el.hud.classList.toggle('has-filter', Boolean(tag));
   renderStats();
-  el.chipName.textContent = tag;
-  el.chip.setAttribute('aria-label', `${tag}: togli il filtro`);
+  el.chipName.textContent = themeName(tag);
+  el.chip.setAttribute('aria-label', `${themeName(tag)}: togli il filtro`);
   buildScale();
   markCell();
   // Frames have left or joined the reel: bring it back onto the photograph in view before anything else reads it.
-  layout();
+  layout(true);
   renderHud();
 }
 
@@ -1117,6 +1389,9 @@ function openSheet(tag) {
       el.sheet.classList.add('is-opening');
       el.finder.inert = true;
       document.body.dataset.view = 'provini';
+      paintChrome();
+      retryThumbs();
+      showChosenTag();
       photo.cell.scrollIntoView({ block: 'center' });
       // Keyboard and screen readers land on the frame the visitor came from.
       $('button', photo.cell).focus({ preventScroll: true });
@@ -1135,19 +1410,15 @@ function closeSheet(photo = current()) {
       el.sheet.hidden = true;
       el.finder.inert = false;
       document.body.dataset.view = 'mirino';
+      paintChrome();
       state.index = Math.max(0, state.set.indexOf(photo));
-      layout();
-      renderHud();
       // The photograph arrives already sharp when its file is here: the visitor has just chosen it.
-      sharpen();
+      layout(true);
       el.reel.focus({ preventScroll: true });
     },
     photo.thumb,
     photo.box,
-    () => {
-      state.moving = false;
-      lock();
-    },
+    rest,
   );
 }
 
@@ -1161,10 +1432,10 @@ function pickFromSheet(photo) {
 // ---------------------------------------------------------------- input
 
 // One gesture, one frame. A mouse wheel sends one event for each notch; a trackpad sends a stream that goes on by
-// inertia well after the fingers have left it. After a step the stream is ignored until it stops, or picks up speed
-// again (the fingers pushed once more), or holds its speed after a while (a wheel that keeps being turned: inertia
-// always slows down). Times are the events' own: when the page is busy they reach it late and in bunches, and the
-// time of arrival would show pauses that never were.
+// inertia well after the fingers have left it. After a step the stream is ignored until it stops, or turns back
+// (inertia never does), or picks up speed again (the fingers pushed once more), or holds its speed after a while
+// (a wheel that keeps being turned: inertia always slows down). Times are the events' own: when the page is busy
+// they reach it late and in bunches, and the time of arrival would show pauses that never were.
 function bindWheel() {
   const speeds = []; // pixels per millisecond of the last events of the stream
   const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
@@ -1172,11 +1443,16 @@ function bindWheel() {
   let armed = true;
   let lastAt = -Infinity;
   let stepAt = 0;
-  el.reel.addEventListener(
+  let stepWay = 0;
+  let back = 0; // how far the stream has gone against the last step
+  let low = Infinity; // the slowest the stream has been since the push that made the last step was over
+  // On the whole finder, so that the wheel also works with the pointer on a key or on the frame scale.
+  el.finder.addEventListener(
     'wheel',
     (event) => {
       // A pinch, or a sideways swipe: those belong to the browser (zoom, back and forward).
-      if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      // The data panel scrolls by itself.
+      if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.target.closest?.('[data-panel]')) return;
       event.preventDefault();
       const at = event.timeStamp;
       // Some browsers count a mouse wheel in lines or pages.
@@ -1187,16 +1463,42 @@ function bindWheel() {
         // Silence: whatever comes now is a new gesture.
         armed = true;
         sum = 0;
+        back = 0;
         speeds.length = 0;
       }
       speeds.push(Math.abs(delta) / (speeds.length ? clamp(gap, 8, 140) : 16));
       if (speeds.length > 12) speeds.shift();
+      // An event that reaches the page a second or more after it was made (a page that cannot keep up) counts for
+      // the shape of the stream and for nothing else: the reel must not go on moving by itself long after the
+      // hand has stopped. A shorter delay is forgiven, or a busy moment would eat a notch of the wheel.
+      if (at < 1e12 && performance.now() - at > 1000) return;
+      const stepTo = (way) => {
+        stepWay = way;
+        step(way);
+        armed = false;
+        stepAt = at;
+        sum = 0;
+        back = 0;
+        low = Infinity;
+      };
       if (!armed) {
-        if (speeds.length < 8) return;
+        if (delta !== 0 && Math.sign(delta) !== stepWay) {
+          // The stream has turned back, which inertia never does: enough of it is a new gesture the other way.
+          back += delta;
+          if (Math.abs(back) >= 40) stepTo(Math.sign(back));
+          return;
+        }
+        back = 0;
         const since = at - stepAt;
-        const recent = middle(speeds.slice(-4));
-        const before = middle(speeds.slice(0, 4));
-        const pushedAgain = since > 350 && recent >= 0.4 && recent > before * 1.5;
+        // Pushed again: clearly faster than the slowest the stream has been since the push that made the step.
+        // Inertia only slows down. (For the first 200 ms the fingers may still be pushing: the stream is followed
+        // up and down, and its slowest point is looked for only after that.)
+        const now = speeds.length >= 3 ? middle(speeds.slice(-3)) : Infinity;
+        const pushedAgain = since > 200 && now >= 0.4 && now > low * 1.5;
+        low = since > 200 ? Math.min(low, now) : now;
+        // Still turning: as fast as a good while ago, long after the step.
+        const recent = speeds.length >= 8 ? middle(speeds.slice(-4)) : 0;
+        const before = speeds.length >= 8 ? middle(speeds.slice(0, 4)) : Infinity;
         const stillTurning = since > 650 && recent >= 0.6 && recent > before * 0.9;
         if (!pushedAgain && !stillTurning) return;
         armed = true;
@@ -1204,11 +1506,7 @@ function bindWheel() {
         speeds.length = 0;
       }
       sum += delta;
-      if (Math.abs(sum) < 40) return;
-      step(Math.sign(sum));
-      armed = false;
-      stepAt = at;
-      sum = 0;
+      if (Math.abs(sum) >= 40) stepTo(Math.sign(sum));
     },
     { passive: false },
   );
@@ -1224,7 +1522,9 @@ function bind() {
   // A tap on the photograph leaves it alone on the screen; from there a tap anywhere brings the instrument back.
   el.reel.addEventListener('click', (event) => {
     if (state.clean) setClean(false);
-    else if (event.target.closest('.photo')) setClean(true);
+    // Not right after [riprova]: when the file arrives at once its notice goes, and a second impatient tap would
+    // land on the photograph that was under it.
+    else if (event.target.closest('.photo') && performance.now() - retriedAt > 600) setClean(true);
   });
   el.panel.addEventListener('scroll', markMore, { passive: true });
 
@@ -1242,6 +1542,7 @@ function bind() {
   el.theme.addEventListener('click', () => {
     const light = document.documentElement.classList.toggle('light');
     el.theme.textContent = light ? 'camera oscura' : 'tavolo luminoso';
+    paintChrome();
   });
 
   bindScale();
@@ -1275,13 +1576,14 @@ function bind() {
     event.preventDefault();
   });
 
-  // When the window changes size (a phone is turned) every frame changes height, and the browser moves the reel
-  // before this page can: until the reel is back on its photograph, what it reports is ignored.
   // The connection is back: ask again for the files that did not arrive.
   addEventListener('online', () => {
     for (const photo of state.photos) if (photo.frame?.classList.contains('is-missing')) retry(photo);
+    retryThumbs();
   });
 
+  // When the window changes size (a phone is turned) every frame changes height, and the browser moves the reel
+  // before this page can: until the reel is back on its photograph, what it reports is ignored.
   let resizeFrame = 0;
   addEventListener('resize', () => {
     state.resizing = true;
@@ -1291,6 +1593,9 @@ function bind() {
       else layout();
       resizeFrame = requestAnimationFrame(() => {
         state.resizing = false;
+        // Scroll news was ignored meanwhile: make sure the reel is looked at once more.
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(settle, 120);
       });
     });
   });
@@ -1301,6 +1606,7 @@ function bind() {
 function fail() {
   document.body.classList.remove('is-booting');
   el.finder.classList.add('is-failed');
+  el.reel.tabIndex = -1; // empty: not a stop for the Tab key
   roll(el.title, 'Le fotografie non si caricano');
   roll(el.meta, 'Controlla la connessione e riprova.');
   el.retry.hidden = false;
@@ -1316,13 +1622,12 @@ async function boot() {
     return;
   }
   state.set = state.photos;
+  if (state.set.length < 2) el.finder.classList.add('has-moved'); // nowhere to scroll to: no "scorri" cue
   el.reel.replaceChildren(...state.photos.map(buildFrame));
   buildScale();
   buildSheet();
-  layout();
-  renderHud();
   // The brackets start wide and close on the first photograph when its file arrives.
-  seek();
+  layout(true);
   document.body.classList.remove('is-booting');
   lock();
 }
