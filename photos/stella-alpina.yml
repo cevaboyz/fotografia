@@ -16,6 +16,7 @@ location: 52 Gallerie
 tags:
   - montagna
 featured: true
+order: 1
 exif:
   camera: Fujifilm X-T50
   lens: XF55-200mmF3.5-4.8 R LM OIS
