@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Fuori dal 7-Eleven
+  en: Outside the 7-Eleven
+alt:
+  it: Sagome di quattro persone davanti alla porta illuminata di un negozio, di
+    notte, sotto l'insegna 7-Eleven
+  en: Silhouettes of four people in front of the lit doorway of a shop at night,
+    under the 7-Eleven sign
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - persone
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 19.7
+  focal_length_35: 30
+  aperture: 4
+  exposure_time: 0.03333333333333333
+  iso: 640
+  taken_at: 2026-10-20T23:13:30
+  film_simulation: ""

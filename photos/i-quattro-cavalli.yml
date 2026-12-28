@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: I quattro cavalli
+  en: The four horses
+alt:
+  it: Quattro cavalli di terracotta affiancati in uno scavo in penombra, sotto una
+    luce arancione; in primo piano, statue di guerrieri senza testa
+  en: Four terracotta horses side by side in a dimly lit excavation, under an
+    orange light; in the foreground, headless statues of warriors
+caption:
+  it: ""
+  en: ""
+location: Xi'an, Cina
+tags:
+  - cina
+  - statue
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.0125
+  iso: 3200
+  taken_at: 2026-10-22T11:19:23
+  film_simulation: ""

@@ -1,0 +1,31 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: L'arco di Yandai Xiejie
+  en: The Yandai Xiejie arch
+alt:
+  it: Arco tradizionale cinese dipinto di blu e verde, con pilastri rossi e
+    un'insegna dorata, all'ingresso di una via illuminata e affollata di notte
+  en: A traditional Chinese arch painted blue and green, with red pillars and a
+    golden sign, at the entrance to a brightly lit street crowded at night
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 17
+  focal_length_35: 26
+  aperture: 3.8
+  exposure_time: 0.022222222222222223
+  iso: 12800
+  taken_at: 2026-10-18T19:40:03
+  film_simulation: ""

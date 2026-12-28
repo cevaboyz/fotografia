@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Panda rosso nell'erba
+  en: Red panda in the grass
+alt:
+  it: Panda rosso di profilo che cammina nell'erba con il muso basso e la coda ad
+    anelli, davanti a un arbusto
+  en: A red panda in profile walking in the grass with its muzzle low and its
+    ringed tail raised, in front of a shrub
+caption:
+  it: ""
+  en: ""
+location: Chengdu, Cina
+tags:
+  - cina
+  - animali
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.01
+  iso: 2000
+  taken_at: 2026-10-23T15:50:39
+  film_simulation: ""

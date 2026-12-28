@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: L'esercito nella trincea
+  en: The army in the trench
+alt:
+  it: Guerrieri di terracotta in file serrate, visti di fronte e dall'alto, in una
+    trincea tra due pareti di terra chiara
+  en: Terracotta warriors in close ranks, seen from the front and from above, in a
+    trench between two walls of pale earth
+caption:
+  it: ""
+  en: ""
+location: Xi'an, Cina
+tags:
+  - cina
+  - statue
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.009523809523809525
+  iso: 6400
+  taken_at: 2026-10-22T10:40:04
+  film_simulation: ""

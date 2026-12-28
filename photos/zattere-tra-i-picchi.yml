@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Zattere tra i picchi
+  en: Rafts among the peaks
+alt:
+  it: Zattere di bambù con tettoia su un fiume verde, davanti a picchi di roccia
+    coperti di vegetazione; in primo piano, fiori fucsia
+  en: Bamboo rafts with roofs on a green river, in front of rocky peaks covered in
+    vegetation; in the foreground, fuchsia flowers
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+  - montagna
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 15.2
+  focal_length_35: 23
+  aperture: 13
+  exposure_time: 0.002
+  iso: 1600
+  taken_at: 2026-10-25T11:59:34
+  film_simulation: ""

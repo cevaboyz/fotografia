@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Teste di drago
+  en: Dragon heads
+alt:
+  it: Fila di teste di drago in pietra che sporgono sotto una balaustra scolpita,
+    accanto a un edificio rosso
+  en: A row of stone dragon heads jutting out below a carved balustrade, beside a
+    red building
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.0125
+  iso: 320
+  taken_at: 2026-10-20T12:03:50
+  film_simulation: ""

@@ -1,0 +1,32 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: I cachi davanti alle mura
+  en: Persimmons by the red walls
+alt:
+  it: Albero di cachi carico di frutti arancioni davanti a mura rosse e a un tetto
+    tradizionale cinese; in basso, persone di spalle sotto un cielo coperto
+  en: A persimmon tree laden with orange fruit in front of red walls and a
+    traditional Chinese roof; at the bottom, people seen from behind under an
+    overcast sky
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - alberi
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 20.9
+  focal_length_35: 31
+  aperture: 5.6
+  exposure_time: 0.006666666666666667
+  iso: 250
+  taken_at: 2026-10-20T10:14:57
+  film_simulation: ""

@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Luci sul viale
+  en: Lights over the avenue
+alt:
+  it: Viale quasi vuoto di notte, con la pavimentazione lucida e lanterne rosse
+    tra gli alberi; in alto, luminarie rosse e gialle a forma di fiore
+  en: An almost empty avenue at night, with shiny paving and red lanterns among
+    the trees; above it, red and yellow lights in the shape of flowers
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.03333333333333333
+  iso: 4000
+  taken_at: 2026-10-20T22:59:28
+  film_simulation: ""

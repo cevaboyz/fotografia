@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: La Perla Orientale dall'alto
+  en: The Oriental Pearl from above
+alt:
+  it: Torre della Perla Orientale illuminata di rosso, vista di notte dall'alto
+    sopra le luci della città, sotto un cielo di nuvole
+  en: The Oriental Pearl Tower lit in red, seen at night from high up above the
+    lights of the city, under a cloudy sky
+caption:
+  it: ""
+  en: ""
+location: Shanghai, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: AF 15/1.7 XF
+  focal_length: 15
+  focal_length_35: 23
+  aperture: 1.7
+  exposure_time: 0.016666666666666666
+  iso: 1600
+  taken_at: 2026-10-27T22:02:08
+  film_simulation: ""

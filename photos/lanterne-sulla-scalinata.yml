@@ -1,0 +1,33 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Lanterne sulla scalinata
+  en: Lanterns on the steps
+alt:
+  it: Sei persone su una scalinata reggono lanterne rosse appese ad aste dorate,
+    ai piedi di un'alta porta di mattoni con una torre tradizionale cinese; in
+    basso, un uomo scatta una foto
+  en: Six people on some steps hold up red lanterns hanging from golden poles, at
+    the foot of a tall brick gate with a traditional Chinese tower; at the
+    bottom, a man takes a photo
+caption:
+  it: ""
+  en: ""
+location: Xi'an, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 20.9
+  focal_length_35: 31
+  aperture: 4.2
+  exposure_time: 0.01
+  iso: 100
+  taken_at: 2026-10-22T16:08:42
+  film_simulation: ""

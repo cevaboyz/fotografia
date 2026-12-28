@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: La porta rotonda
+  en: The round door
+alt:
+  it: Porta rossa rotonda, chiusa, in un muro rosso scrostato con un bordo di
+    tegole; dietro, le chiome di alcune conifere contro il cielo
+  en: A closed round red door in a peeling red wall topped with tiles; behind it,
+    the crowns of some conifers against the sky
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 15
+  focal_length_35: 23
+  aperture: 3.5
+  exposure_time: 0.004
+  iso: 64
+  taken_at: 2026-10-19T10:43:29
+  film_simulation: ""

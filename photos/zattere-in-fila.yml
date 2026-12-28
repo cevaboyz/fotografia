@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Zattere in fila
+  en: Rafts in a row
+alt:
+  it: Zattere con tettoia e bandiere cinesi ormeggiate una accanto all'altra su un
+    fiume verde; sullo sfondo, un bosco di bambù e una fila di picchi
+  en: Rafts with roofs and Chinese flags moored side by side on a green river; in
+    the background, a bamboo wood and a row of peaks
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+  - montagna
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 16.6
+  focal_length_35: 25
+  aperture: 14
+  exposure_time: 0.002
+  iso: 1600
+  taken_at: 2026-10-25T12:05:33
+  film_simulation: ""

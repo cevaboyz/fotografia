@@ -1,0 +1,33 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Sul ponteggio
+  en: On the scaffolding
+alt:
+  it: Due operai con il casco rosso su un ponteggio giallo, accanto a un tetto
+    tradizionale cinese con una figura di drago dorata; dietro, un edificio
+    moderno dalla facciata curva
+  en: Two workers in red helmets on yellow scaffolding, beside a traditional
+    Chinese roof with a golden dragon figure; behind them, a modern building
+    with a curved facade
+caption:
+  it: ""
+  en: ""
+location: Shanghai, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 44.5
+  focal_length_35: 67
+  aperture: 6.4
+  exposure_time: 0.005555555555555556
+  iso: 250
+  taken_at: 2026-10-26T14:33:52
+  film_simulation: ""

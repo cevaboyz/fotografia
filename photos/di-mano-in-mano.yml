@@ -1,0 +1,31 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Di mano in mano
+  en: Hand to hand
+alt:
+  it: Quattro operai si passano delle tegole lungo una scala a pioli, da un
+    motocarro fino al balcone di una vecchia casa
+  en: Four workers pass tiles to one another up a ladder, from a three-wheeler to
+    the balcony of an old house
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 25.6
+  focal_length_35: 38
+  aperture: 8
+  exposure_time: 0.005555555555555556
+  iso: 640
+  taken_at: 2026-10-25T09:52:02
+  film_simulation: ""

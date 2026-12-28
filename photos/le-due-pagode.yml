@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Le due pagode
+  en: The two pagodas
+alt:
+  it: Due pagode illuminate di notte, una arancione e una bianca, che si
+    riflettono sull'acqua nera
+  en: Two pagodas lit up at night, one orange and one white, reflected on the
+    black water
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.00625
+  iso: 5000
+  taken_at: 2026-10-25T20:19:17
+  film_simulation: ""

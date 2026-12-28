@@ -1,0 +1,31 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Il vicolo lastricato
+  en: The paved lane
+alt:
+  it: Vicolo di pietra lucida tra vecchie case di legno con lanterne rosse; più
+    avanti, due donne di spalle in controluce
+  en: A lane of shiny stone between old wooden houses with red lanterns; further
+    on, two women seen from behind against the light
+caption:
+  it: ""
+  en: ""
+location: Guilin, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 15
+  focal_length_35: 23
+  aperture: 3.5
+  exposure_time: 0.005555555555555556
+  iso: 400
+  taken_at: 2026-10-25T09:35:19
+  film_simulation: ""

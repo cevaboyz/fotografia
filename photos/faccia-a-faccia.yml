@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Faccia a faccia
+  en: Face to face
+alt:
+  it: Panda rosso su un tronco orizzontale che guarda verso l'obiettivo, tra
+    alberi e bambù
+  en: A red panda on a horizontal log looking towards the camera, among trees and
+    bamboo
+caption:
+  it: ""
+  en: ""
+location: Chengdu, Cina
+tags:
+  - cina
+  - animali
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.025
+  iso: 4000
+  taken_at: 2026-10-23T16:16:34
+  film_simulation: ""

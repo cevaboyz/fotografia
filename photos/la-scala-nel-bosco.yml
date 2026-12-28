@@ -1,0 +1,31 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: La scala nel bosco
+  en: Steps in the wood
+alt:
+  it: Scala di pietra che sale in un bosco verde immerso nella nebbia, vista tra
+    le foglie in primo piano
+  en: Stone steps climbing through a green wood wrapped in mist, seen through
+    leaves in the foreground
+caption:
+  it: ""
+  en: ""
+location: Leshan, Cina
+tags:
+  - cina
+  - alberi
+  - nebbia
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 11
+  exposure_time: 0.025
+  iso: 2000
+  taken_at: 2026-10-24T11:24:33
+  film_simulation: ""

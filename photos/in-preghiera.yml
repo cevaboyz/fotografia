@@ -1,0 +1,33 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: In preghiera
+  en: In prayer
+alt:
+  it: Persone viste di spalle in preghiera su cuscini rossi, davanti a un braciere
+    d'incenso che fuma nel cortile di un tempio rosso; a destra, un giovane in
+    piedi con un maglione rosso
+  en: People seen from behind praying on red kneelers, in front of a smoking
+    incense burner in the courtyard of a red temple; on the right, a young man
+    standing in a red sweater
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - persone
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 15
+  focal_length_35: 23
+  aperture: 5
+  exposure_time: 0.008
+  iso: 320
+  taken_at: 2026-10-19T15:18:34
+  film_simulation: ""

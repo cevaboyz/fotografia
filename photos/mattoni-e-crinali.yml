@@ -1,0 +1,31 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Mattoni e crinali
+  en: Bricks and ridges
+alt:
+  it: Tratto della Grande Muraglia in mattoni con feritoie e una scalinata che
+    curva verso destra, sopra colline coperte di arbusti; montagne azzurre
+    all'orizzonte
+  en: A brick stretch of the Great Wall with loopholes and a stairway curving to
+    the right, above hills covered in shrubs; blue mountains on the horizon
+caption:
+  it: ""
+  en: ""
+location: Grande Muraglia, Cina
+tags:
+  - cina
+  - architettura
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 15
+  focal_length_35: 23
+  aperture: 14
+  exposure_time: 0.008
+  iso: 500
+  taken_at: 2026-10-18T10:43:00
+  film_simulation: ""

@@ -1,0 +1,32 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Controluce sul lago
+  en: Against the light on the lake
+alt:
+  it: Barca con tettoia e alcune persone a bordo, in controluce su un lago; altre
+    barche lontane davanti a una riva alberata, in bianco e nero
+  en: A covered boat with a few people on board, against the light on a lake;
+    other boats in the distance in front of a tree-lined shore, in black and
+    white
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - lago
+  - bianco-e-nero
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.000625
+  iso: 250
+  taken_at: 2026-10-19T11:47:15
+  film_simulation: ""

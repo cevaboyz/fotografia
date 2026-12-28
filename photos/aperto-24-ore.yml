@@ -1,0 +1,29 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Aperto 24 ore
+  en: Open 24 hours
+alt:
+  it: Locale su una strada buia, disegnato da strisce di luce gialla, con
+    un'insegna cinese che indica l'apertura 24 ore su 24
+  en: A small bar on a dark street, outlined by strips of yellow light, with a
+    Chinese sign saying it is open 24 hours
+caption:
+  it: ""
+  en: ""
+location: Xi'an, Cina
+tags:
+  - cina
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 45
+  focal_length_35: 68
+  aperture: 5.6
+  exposure_time: 0.0125
+  iso: 1250
+  taken_at: 2026-10-22T23:36:46
+  film_simulation: ""

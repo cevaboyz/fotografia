@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Il Buddha e i cuscini rossi
+  en: The Buddha and the red cushions
+alt:
+  it: Grande statua scura di Buddha seduto in una sala di legno in penombra, con
+    fiori e luci sull'altare e cuscini rossi sul pavimento
+  en: A large dark statue of a seated Buddha in a dim wooden hall, with flowers
+    and lights on the altar and red cushions on the floor
+caption:
+  it: ""
+  en: ""
+location: Shanghai, Cina
+tags:
+  - cina
+  - statue
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 15.6
+  focal_length_35: 23
+  aperture: 3.5
+  exposure_time: 0.005555555555555556
+  iso: 1250
+  taken_at: 2026-10-26T14:42:06
+  film_simulation: ""

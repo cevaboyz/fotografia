@@ -1,0 +1,30 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Due fattorini in giallo
+  en: Two riders in yellow
+alt:
+  it: Due fattorini con giacca e casco gialli fermi uno accanto all'altro sugli
+    scooter; dietro, un incrocio con auto in movimento e un cavalcavia
+  en: Two delivery riders in yellow jackets and helmets, stopped side by side on
+    their scooters; behind them, a junction with moving cars and an overpass
+caption:
+  it: ""
+  en: ""
+location: Pechino, Cina
+tags:
+  - cina
+  - persone
+featured: false
+exif:
+  camera: Fujifilm X-T50
+  lens: XC15-45mmF3.5-5.6 OIS PZ
+  focal_length: 33.3
+  focal_length_35: 50
+  aperture: 16
+  exposure_time: 0.8
+  iso: 320
+  taken_at: 2026-10-19T17:20:32
+  film_simulation: ""
