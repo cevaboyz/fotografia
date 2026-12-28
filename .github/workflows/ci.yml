@@ -13,12 +13,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: prova-${{ github.run_id }} # TEMPORARY: does not stop the one before
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   check:
-    if: false # TEMPORARY: only the trial below
     runs-on: ubuntu-24.04
     # Encoding a photo takes about 20 seconds. Only the new ones need it, unless the encoding settings have changed: the
     # others come from the cache or, when that has expired, from the gallery that is online.
@@ -71,24 +70,3 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
-
-  # TEMPORARY, taken away before this reaches main.
-  schermate:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-11-arm, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version: '3.13'
-      - shell: pwsh
-        run: |
-          pip install --quiet mss pillow
-          $env:PYTHONUTF8 = '1'
-          python prova/schermate.py
