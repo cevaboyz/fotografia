@@ -105,7 +105,8 @@ Si fa nella galleria: nell'avviso di ogni foto c'è il link **Correggi i testi**
 Questo repository ha bisogno di una chiave per scrivere nella galleria. Si crea dal computer, in una finestra in cui si
 incollano i comandi. Lasciala aperta fino all'ultimo passo.
 
-- **Windows:** premi il tasto Windows, scrivi `PowerShell` e apri **Windows PowerShell**.
+- **Windows:** premi il tasto Windows, scrivi `PowerShell` e apri **Windows PowerShell**, quello senza ISE e senza (x86)
+  nel nome.
 - **Mac:** premi ⌘ spazio, scrivi `Terminale` e premi Invio.
 
 1. Crea la chiave.
@@ -121,6 +122,9 @@ incollano i comandi. Lasciala aperta fino all'ultimo passo.
    ```bash
    ssh-keygen -t ed25519 -N "" -C "arrivo foto" -f /tmp/chiave-galleria
    ```
+
+   Se chiede `Overwrite (y/n)?` c'è già la chiave di una prova precedente: scrivi `y`, premi Invio e rifai i punti 2 e 3
+   con quella nuova.
 
 2. Apri le [Deploy keys della galleria](https://github.com/cevaboyz/fotografia/settings/keys/new) e in **Title** scrivi
    `Arrivo foto`. Poi copia la parte **pubblica**.
@@ -140,7 +144,8 @@ incollano i comandi. Lasciala aperta fino all'ultimo passo.
    Incollala in **Key** (comincia con `ssh-ed25519`), accendi **Allow write access** e premi **Add key**.
 
 3. Apri un [nuovo secret di questo repository](../../settings/secrets/actions/new) e in **Name** scrivi
-   `CHIAVE_GALLERIA`. Poi copia la parte **privata**.
+   `CHIAVE_GALLERIA`; se c'è già, aggiornalo dalla [lista](../../settings/secrets/actions), con la matita. Poi copia la
+   parte **privata**.
 
    Windows:
 
@@ -157,8 +162,8 @@ incollano i comandi. Lasciala aperta fino all'ultimo passo.
    Incollala in **Secret** (comincia con `-----BEGIN`) e premi **Add secret**. Tra il comando e l'incolla non copiare
    altro: gli appunti tengono una cosa sola. Dopo, invece, copia una parola qualsiasi: prende il posto della chiave.
 
-4. Prova la chiave: [Pubblica le foto](../../actions/workflows/pubblica.yml), **Run workflow**. In un paio di minuti
-   diventa verde; se qualcosa non va ricevi una segnalazione che dice cosa rifare.
+4. Prova la chiave: [Pubblica le foto](../../actions/workflows/pubblica.yml), **Run workflow**. In un paio di minuti la
+   riga nuova, in cima all'elenco, diventa verde; se qualcosa non va ricevi una segnalazione che dice cosa rifare.
 
 5. Quando la prova è verde cancella i due file.
 
@@ -168,6 +173,9 @@ incollano i comandi. Lasciala aperta fino all'ultimo passo.
    Remove-Item $HOME\chiave-galleria, $HOME\chiave-galleria.pub
    ```
 
+   Poi apri **Impostazioni > Sistema > Appunti** e premi **Cancella**: Windows può tenere una cronologia di quello che
+   copi, e lì dentro ci sarebbe anche la chiave.
+
    Mac:
 
    ```bash
@@ -175,5 +183,5 @@ incollano i comandi. Lasciala aperta fino all'ultimo passo.
    ```
 
 Se pensi che qualcuno abbia visto la chiave, cancellala dalle
-[Deploy keys](https://github.com/cevaboyz/fotografia/settings/keys) e ripeti questi passi. Al punto 3 il secret c'è già:
-aggiornalo dalla [lista](../../settings/secrets/actions), con la matita. Le foto già online non ne risentono.
+[Deploy keys](https://github.com/cevaboyz/fotografia/settings/keys) e ripeti questi passi: quella vecchia non apre più
+nulla. Le foto già online non ne risentono.

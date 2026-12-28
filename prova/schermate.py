@@ -48,6 +48,10 @@ def shell(command):
     return subprocess.run(command, shell=True, capture_output=True, text=True, timeout=120)
 
 
+def powershell(command):
+    return subprocess.run(['powershell', '-NoProfile', '-Command', command], capture_output=True, text=True, timeout=60)
+
+
 def history(on):
     shell(rf'reg add HKCU\Software\Microsoft\Clipboard /v EnableClipboardHistory /t REG_DWORD /d {int(on)} /f')
 
@@ -62,7 +66,7 @@ press(ENTER)
 shot('finestra', 8)
 press(ESC)
 history(False)
-shell('start ms-settings:clipboard')
+powershell('start ms-settings:clipboard')
 shot('impostazioni-spenta', 9)
 history(True)
 time.sleep(2)
@@ -73,7 +77,7 @@ press(WIN, V)
 shot('appunti-accesa', 5)
 press(ESC)
 shell('taskkill /im SystemSettings.exe /f')
-shell('start ms-settings:clipboard')
+powershell('start ms-settings:clipboard')
 shot('impostazioni-accesa', 8)
 shell('taskkill /im SystemSettings.exe /f')
 history(False)
