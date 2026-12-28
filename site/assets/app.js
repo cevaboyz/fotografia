@@ -61,6 +61,7 @@ const el = {
   readout: $('[data-readout]'),
   helpKey: $('[data-help]'),
   helpText: $('[data-help-text]'),
+  tipKey: $('[data-tip-key]'),
   countNow: $('[data-count-now]'),
   countTotal: $('[data-count-total]'),
   chip: $('[data-filter-clear]'),
@@ -1100,6 +1101,20 @@ function setHelp(on) {
   el.helpKey.setAttribute('aria-pressed', String(on));
 }
 
+let sayTimer = 0;
+
+// The key was pressed. The legend is drawn for the eye: whoever presses the key with a screen reader hears it in words,
+// whether the press opens the legend or closes it, since they cannot know that it was open. The live region is emptied
+// first, or the same words said twice would be heard once.
+function pressHelp(on) {
+  setHelp(on);
+  el.live.textContent = '';
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => {
+    if (!el.live.textContent) el.live.textContent = el.helpText.textContent;
+  }, 100);
+}
+
 // ---------------------------------------------------------------- only the photograph
 
 let cueTimer = 0;
@@ -1134,8 +1149,8 @@ function setPanel(on) {
     state.resumePanel = false;
     setClean(false);
   }
-  const hadFocus = el.panel.contains(document.activeElement);
-  const fromKey = document.activeElement === el.panelKey;
+  const held = document.activeElement;
+  const hadFocus = el.panel.contains(held);
   state.panel = on;
   el.panel.hidden = !on;
   el.finder.classList.toggle('has-panel', on);
@@ -1148,8 +1163,11 @@ function setPanel(on) {
   else el.finder.style.removeProperty('--foot');
   layout();
   if (on) markMore();
-  // On a phone the key that opened the panel is now under it: the keyboard goes to the key that closes it.
-  if (on && stacked && fromKey) $('[data-toggle-panel]', el.panel).focus({ preventScroll: true });
+  // The key that had the keyboard may have gone away under the panel (all of them on a phone, the one of the help
+  // everywhere): the keyboard goes to the key that closes it.
+  if (on && el.hud.contains(held) && getComputedStyle(held).visibility === 'hidden') {
+    $('[data-toggle-panel]', el.panel).focus({ preventScroll: true });
+  }
   if (!on && hadFocus) el.panelKey.focus({ preventScroll: true });
 }
 
@@ -1446,6 +1464,7 @@ function paintChrome() {
 }
 
 function setFilter(tag) {
+  setHelp(false);
   const keep = current();
   state.filter = tag;
   state.set = tag ? state.photos.filter((photo) => photo.tags.includes(tag)) : state.photos;
@@ -1458,6 +1477,7 @@ function setFilter(tag) {
   for (const button of $$('.tag', el.tags)) button.setAttribute('aria-pressed', String(button.dataset.tag === tag));
   showChosenTag();
   el.finder.classList.toggle('is-single', state.set.length < 2);
+  el.helpText.hidden = state.set.length < 2;
   el.chip.hidden = !tag;
   el.hud.classList.toggle('has-filter', Boolean(tag));
   renderStats();
@@ -1798,24 +1818,32 @@ function bind() {
 
   bindWheel();
 
+  // The help stands where a thumb comes down to swipe. So its legend, and on a touch screen its key too, let every press
+  // through to the reel (see the style sheet), and a swipe can start on them. A tap is still a tap on what is drawn
+  // there: the key of the help, or the key of the contact sheet that the legend shows.
+  let legendUp = false; // the legend was open when the last press began
+  const isOn = (element, { clientX: x, clientY: y }, slack = 0) => {
+    const { left, right, top, bottom, width } = element.getBoundingClientRect();
+    return width > 0 && x >= left && x <= right && y >= top - slack && y <= bottom + slack;
+  };
+
   // A tap on the photograph leaves it alone on the screen; from there a tap anywhere brings the instrument back.
   el.reel.addEventListener('click', (event) => {
     if (state.clean) setClean(false);
+    else if (!state.panel && isOn(el.helpKey, event)) pressHelp(!legendUp);
+    else if (legendUp && isOn(el.tipKey, event, 5)) openSheet();
     // Not right after [riprova]: when the file arrives at once its notice goes, and a second impatient tap would
     // land on the photograph that was under it.
     else if (event.target.closest('.photo') && performance.now() - retriedAt > 600) setClean(true);
   });
   el.panel.addEventListener('scroll', markMore, { passive: true });
 
-  el.helpKey.addEventListener('click', () => {
-    setHelp(!state.help);
-    // The legend is drawn for the eye. Whoever asks for it with a screen reader hears it in words.
-    el.live.textContent = state.help ? el.helpText.textContent : '';
-  });
+  el.helpKey.addEventListener('click', () => pressHelp(!state.help));
   // The first press anywhere else closes it, as the press begins: the gesture it starts finds the instrument whole.
   document.addEventListener(
     'pointerdown',
     (event) => {
+      legendUp = state.help;
       if (!event.target.closest?.('[data-help]')) setHelp(false);
     },
     { capture: true, passive: true },
