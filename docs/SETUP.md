@@ -99,7 +99,8 @@ In **Settings**:
   updates_, _Secret scanning_ con _Push protection_, _Private vulnerability reporting_.
 - **Actions → General → Workflow permissions**: _Read repository contents and packages permissions_.
 - **Rules → Rulesets → New branch ruleset** su `main`: blocca force push e cancellazione; se lavori
-  con pull request, richiedi il controllo `check`.
+  con pull request, richiedi il controllo `check`. Con il repository di arrivo (passo 7) aggiungi _Deploy keys_
+  alla _Bypass list_, altrimenti le sue foto vengono rifiutate.
 - Sul tuo account: autenticazione a due fattori attiva.
 
 ## 6. Collegare la galleria al sito principale
@@ -122,6 +123,19 @@ Nel repository del sito restano da fare, a mano:
 
 Se in futuro cambia la regola della CSP nel `.htaccess` del sito, va ricontrollato che
 `/fotografia/` risponda ancora con la propria.
+
+## 7. Repository di arrivo
+
+Serve a caricare le foto dal sito di GitHub, senza terminale: vedi [AGGIUNGERE-FOTO.md](AGGIUNGERE-FOTO.md).
+
+1. Crea un repository **privato** (per esempio `fotografia-arrivo`), con il branch `main`.
+2. Copiaci [arrivo/README.md](../arrivo/README.md) come `README.md` e
+   [arrivo/pubblica.yml](../arrivo/pubblica.yml) come `.github/workflows/pubblica.yml`.
+3. Crea la chiave come spiegato in fondo a quel README: la parte pubblica nelle _Deploy keys_ di questo repository con
+   **Allow write access**, la parte privata nel secret `CHIAVE_GALLERIA` di quello privato.
+
+Le regole stanno tutte qui, negli script `scripts/arrivo*`: quello privato ha solo il workflow che li chiama, e usa
+sempre la versione di `main`.
 
 ## Facoltativo: un dominio tuo per le immagini
 

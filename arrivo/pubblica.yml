@@ -1,0 +1,82 @@
+# This file lives in the private repository, as .github/workflows/pubblica.yml. The copy in the gallery ("arrivo/") is
+# the one to change: everything that thinks is in the gallery's scripts, where it is tested.
+name: Pubblica le foto
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# One delivery at a time, never stopped halfway. What arrives in the meantime is taken care of by the next one.
+concurrency:
+  group: pubblica
+  cancel-in-progress: false
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write # files the originals away, comments on the commit
+      issues: write # says what a photograph lacks
+    env:
+      GALLERIA: cevaboyz/fotografia
+    steps:
+      # Everything but the contents of the originals already filed: they would be downloaded again every time.
+      - name: Prende le foto in arrivo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: arrivo
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/pubblicate/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Prende la galleria
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.GALLERIA }}
+          ref: main
+          path: galleria
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: galleria/.nvmrc
+          cache: npm
+          cache-dependency-path: galleria/package-lock.json
+
+      # --ignore-scripts: no dependency may run code at install time.
+      - run: npm ci --ignore-scripts --omit=dev
+        working-directory: galleria
+
+      # Reads the photographs with code that comes from packages: no key and no token here.
+      - name: Prepara le foto
+        id: prepara
+        run: node galleria/scripts/arrivo.js --inbox arrivo --out "$RUNNER_TEMP/esito"
+
+      # The only step with the key of the gallery: nothing but git and ssh.
+      - name: Le manda alla galleria
+        id: spedisci
+        if: steps.prepara.outputs.nuove != '0'
+        run: bash galleria/scripts/arrivo-spedisci.sh galleria "$RUNNER_TEMP/esito"
+        env:
+          CHIAVE_GALLERIA: ${{ secrets.CHIAVE_GALLERIA }}
+
+      - name: Archivia gli originali
+        if: steps.prepara.outputs.pronte != '0' && steps.spedisci.outcome != 'failure'
+        run: bash galleria/scripts/arrivo-archivia.sh arrivo "$RUNNER_TEMP/esito"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      # Waits for the photographs to be online, then says so. It also says what went wrong, so it always runs.
+      - name: Avvisa
+        if: always() && steps.prepara.outcome != 'skipped'
+        run: node galleria/scripts/arrivo-avvisi.js "$RUNNER_TEMP/esito"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

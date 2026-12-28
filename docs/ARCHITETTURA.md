@@ -14,7 +14,8 @@
 
 ## Flusso
 
-1. `scripts/ingest.js` (in locale): originale → `photos/nome.jpg` ripulita + `photos/nome.yml`.
+1. L'originale diventa `photos/nome.jpg`, ripulita, e `photos/nome.yml`: con `scripts/ingest.js` in locale, oppure
+   dal repository di arrivo (sotto).
 2. `scripts/build.js` (in CI): valida, genera le versioni AVIF/WebP in `dist/site-pages/media/`,
    scrive `manifest.json` e due copie della pagina:
    - `dist/site-pages/`: copia completa pubblicata su GitHub Pages. Serve le immagini e funziona da
@@ -22,6 +23,26 @@
    - `dist/site-ovh/fotografia/`: lo scheletro per il sito personale, con l'URL assoluto delle immagini.
 3. `site/assets/app.js` (nel browser): scarica il manifest e disegna il mirino (una fotografia per
    schermata), il pannello dei dati e i provini con i filtri per tema.
+
+## Repository di arrivo
+
+Un repository privato riceve gli originali caricati dal sito di GitHub; il suo workflow
+([arrivo/pubblica.yml](../arrivo/pubblica.yml)) scarica questo repository ed esegue i suoi script:
+
+| Passo                        | Cosa fa                                                                                              | Che chiavi ha in mano        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `scripts/arrivo.js`          | Legge le foto in attesa e le righe scritte da chi le ha caricate, scrive in `photos/`, ricontrolla   | Nessuna                      |
+| `scripts/arrivo-spedisci.sh` | Un commit con le sole foto nuove, sul `main` di questo repository                                    | La deploy key della galleria |
+| `scripts/arrivo-archivia.sh` | Sposta gli originali in `pubblicate/`, nel repository privato                                        | Il token del repo privato    |
+| `scripts/arrivo-avvisi.js`   | Aspetta che la foto sia nel manifest pubblicato e lo dice; apre una segnalazione per ogni foto ferma | Il token del repo privato    |
+
+- Il codice che viene da pacchetti (sharp, exifr, yaml) gira solo nel primo passo, dove non ci sono chiavi. Gli altri
+  usano git, ssh e quello che Node ha di suo.
+- Una foto è in attesa finché sta fuori da `pubblicate/`: ogni esecuzione riguarda tutte quelle in attesa. Se una si
+  interrompe a metà, la successiva riprende da lì senza doppioni.
+- Le righe sono testo semplice (`scripts/lib/info.js`): maiuscole, sinonimi e refusi evidenti sono capiti e segnalati,
+  quello che non si può indovinare viene chiesto.
+- Una foto entra solo se la galleria, con lei dentro, supera gli stessi controlli della CI.
 
 ## Controlli automatici
 

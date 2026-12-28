@@ -1,6 +1,22 @@
 # Aggiungere, modificare e togliere fotografie
 
-## Aggiungere
+## Aggiungere dal sito di GitHub
+
+Si fa dal **repository di arrivo**, che è privato: trascini lì l'originale, scrivi quattro righe (titolo,
+descrizione, luogo, temi) nel riquadro sotto il file e premi «Commit changes». Il resto è automatico:
+
+1. l'originale viene ridotto a 3000 px e ripulito da GPS, numeri di serie e altri metadati; i dati di scatto
+   passano nel file `.yml`;
+2. la foto entra in `photos/` con un nome ricavato dal titolo e parte la pubblicazione;
+3. quando è online arriva un avviso con il link, e l'originale resta archiviato nel repository privato.
+
+Ogni foto fa per sé: se a una manca qualcosa aspetta, con una segnalazione che dice cosa scrivere, e le altre vanno
+avanti. Le istruzioni complete sono nella pagina di quel repository (la copia è in [arrivo/README.md](../arrivo/README.md)),
+la configurazione iniziale in [SETUP.md](SETUP.md#7-repository-di-arrivo).
+
+Non caricare mai un originale direttamente in questo repository: è pubblico, e ciò che entra nella cronologia ci resta.
+
+## Aggiungere dal computer, con il terminale
 
 1. Esporta la foto dal tuo editor in JPEG (o TIFF/PNG), a piena risoluzione e con i metadati
    incorporati: servono per leggere i dati di scatto. Il file esportato resta sul tuo computer.
@@ -63,8 +79,11 @@
 
 ## Modificare
 
-- **Testi o dati di scatto**: modifica il file `.yml`, commit e push.
-- **Sostituire l'immagine** mantenendo i testi: `npm run ingest -- nuovo-file.jpg --slug nome-esistente --force`.
+- **Testi o dati di scatto**: apri `photos/<nome>.yml` sul sito di GitHub, premi la matita, correggi e fai commit
+  (oppure modifica il file sul computer, commit e push). Il nome è quello che si legge nell'indirizzo della foto,
+  dopo `#foto=`.
+- **Sostituire l'immagine** mantenendo i testi: dal repository di arrivo con la riga `sostituisce: nome-esistente`,
+  oppure con `npm run ingest -- nuovo-file.jpg --slug nome-esistente --force`.
 
 ## Togliere
 
