@@ -150,7 +150,8 @@ browser", la galleria online non funziona in un browser: è il segnale per annul
 - Se GitHub Pages non risponde, la pagina mostra un messaggio con un pulsante per riprovare.
 - Le immagini già codificate si riprendono dalla cache di GitHub Actions che, dopo una settimana senza build, viene
   svuotata: allora si riprendono dalla galleria pubblicata. Si codificano da capo solo le foto nuove, o tutte se cambiano
-  le impostazioni di codifica (circa 20 secondi l'una).
+  le impostazioni di codifica (circa 20 secondi l'una). Per rifarle comunque dai sorgenti, per esempio se si sospetta che
+  un'immagine pubblicata sia stata alterata, si alza `PIPELINE_VERSION` in `scripts/lib/images.js`.
 - GitHub Pages può tenere in cache il manifest per qualche minuto: una foto nuova può comparire con questo ritardo. Il
   browser invece lo richiede a ogni visita.
 - Le fotografie sono pubbliche e scaricabili: il limite di 2400 px è l'unica protezione.

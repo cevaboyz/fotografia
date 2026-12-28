@@ -336,7 +336,7 @@ async function pretend(photos, issues = []) {
       );
     return answer({});
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.unref().listen(0, '127.0.0.1', resolve)); // unref: a test that fails must end too
   const said = () => calls.map(({ method, where }) => `${method} ${where}`);
   return { calls, said, state, url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
 }

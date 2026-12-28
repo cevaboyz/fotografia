@@ -44,7 +44,9 @@ export function mediaHash(source, images) {
 /**
  * The files that are online already, for when the cache is empty: GitHub throws it away after a week without builds, and
  * encoding the whole gallery again takes some twenty seconds per photo. Their names carry the hash of the source and of
- * the settings, so the file with the right name is the right file.
+ * the settings, so the file with the right name is the right file. It comes from the network all the same: only from that
+ * address, and only if it is an image of that size, whole, with nothing else in it. To encode everything again, whatever
+ * is online, raise PIPELINE_VERSION.
  * Returns a function that gives the content of one of them, or null.
  */
 export function publishedAt(baseUrl) {
@@ -53,7 +55,7 @@ export function publishedAt(baseUrl) {
     if (!reachable) return null;
     let buffer;
     try {
-      const response = await fetch(new URL(src, baseUrl), { signal: AbortSignal.timeout(20000) });
+      const response = await fetch(new URL(src, baseUrl), { redirect: 'error', signal: AbortSignal.timeout(20000) });
       if (!response.ok) return null;
       buffer = Buffer.from(await response.arrayBuffer());
     } catch {
@@ -64,6 +66,7 @@ export function publishedAt(baseUrl) {
       const found = await sharp(buffer).metadata();
       // sharp calls AVIF by the name of its container.
       if (found.format !== (format === 'avif' ? 'heif' : format) || found.width !== width || found.height !== height) return null;
+      if (found.exif || found.xmp || found.iptc || found.icc) return null;
       await sharp(buffer).stats(); // reads it all: a file that was cut short has a good beginning
     } catch {
       return null; // not an image: it is encoded again

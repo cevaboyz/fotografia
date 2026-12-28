@@ -260,7 +260,7 @@ test('with an empty cache, what is online already is not encoded again', async (
     response.statusCode = answer[request.url] ? 200 : 404;
     response.end(answer[request.url]);
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.unref().listen(0, '127.0.0.1', resolve)); // unref: a test that fails must end too
   const base = `http://127.0.0.1:${server.address().port}/foto/`;
   const made = (name, { src }) => readFile(path.join(tmp, name, src.replace('media/', '')));
 
@@ -277,12 +277,20 @@ test('with an empty cache, what is online already is not encoded again', async (
   answer = { [`/foto/${avif.src}`]: await sharp(online).resize(100).avif().toBuffer() };
   await build('third', publishedAt(base));
   assert.deepEqual(await made('third', avif), await made('first', avif));
-  // Nor is one that was cut short, or an empty answer.
-  for (const broken of [online.subarray(0, online.length / 2), Buffer.alloc(0)]) {
-    const files = publishedAt(base);
-    answer = { [`/foto/${avif.src}`]: broken };
-    assert.equal(await files({ src: avif.src, format: 'avif', width: avif.w, height: avif.h }), null);
+  // Nor is one that was cut short, an empty answer, or an image with something else in it.
+  const wanted = { src: avif.src, format: 'avif', width: avif.w, height: avif.h };
+  const signed = await sharp(online).withExif({ IFD0: { Artist: 'X' } }).avif().toBuffer(); // prettier-ignore
+  for (const wrong of [online.subarray(0, online.length / 2), Buffer.alloc(0), signed]) {
+    answer = { [`/foto/${avif.src}`]: wrong };
+    assert.equal(await publishedAt(base)(wanted), null);
   }
+  answer = { [`/foto/${avif.src}`]: online };
+  assert.deepEqual(await publishedAt(base)(wanted), online);
+  // The right image from another address is not taken: whoever sends elsewhere is not our gallery.
+  const elsewhere = http.createServer((request, response) => response.writeHead(302, { location: `${base}${avif.src}` }).end());
+  await new Promise((resolve) => elsewhere.unref().listen(0, '127.0.0.1', resolve));
+  assert.equal(await publishedAt(`http://127.0.0.1:${elsewhere.address().port}/foto/`)(wanted), null);
+  elsewhere.close();
   // A gallery that does not answer is asked once.
   await new Promise((resolve) => server.close(resolve));
   server.closeAllConnections();
