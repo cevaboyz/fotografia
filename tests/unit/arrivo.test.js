@@ -212,7 +212,7 @@ test('several photographs in one go, each under its own name; without the right 
   const { ids, why, stopped } = await arrive();
   assert.deepEqual(ids, ['il-primo']);
   assert.deepEqual((await sidecar('il-primo')).title, { it: 'Il primo', en: '' });
-  assert.match(why['viaggio/secondo.jpg'], /righe per «second\.jpg», ma con questo nome non è arrivata nessuna foto/);
+  assert.match(why['viaggio/secondo.jpg'], /righe per «second\.jpg», ma in questo caricamento non c'è una foto con questo nome/);
   assert.equal(stopped[0].template, 'titolo: Il secondo\ndescrizione: Due\nluogo: Gleno\ntemi:\n');
 
   await send({ 'viaggio/secondo.txt': stopped[0].template }, 'Create secondo.txt');
@@ -255,6 +255,30 @@ test('one that takes the place of another keeps what was not written again', asy
     'Add files via upload\n\nsostituisce: https://www.andreacastagna.info/fotografia/#foto=bosco',
   );
   assert.match((await arrive()).why['z.jpg'], /non trovo nella galleria la foto da sostituire[\s\S]*scrivi il suo titolo/);
+});
+
+test('a title that has passed from one photograph to another: which one to replace is asked', async () => {
+  // Published as "Alba" and then renamed; the one that is called "Alba" now has another address.
+  const put = async (id, title) => {
+    await copyFile(path.join(photos, 'bosco-quadrato.jpg'), path.join(photos, `${id}.jpg`));
+    await writeFile(path.join(photos, `${id}.yml`), `title:\n  it: ${title}\nalt:\n  it: x\n`);
+  };
+  await put('alba', 'Vecchia');
+  await put('alba-2', 'Alba');
+  const before = await readFile(path.join(photos, 'alba.jpg'));
+  await send({ 'a.jpg': 'alba-in-quota.jpg' }, 'Add files via upload\n\nsostituisce: Alba');
+  assert.match((await arrive()).why['a.jpg'], /«sostituisce: #foto=alba» per «Vecchia», «sostituisce: #foto=alba-2» per «Alba»/);
+  assert.deepEqual(await readFile(path.join(photos, 'alba.jpg')), before);
+  await send({ 'a.txt': 'sostituisce: #foto=alba-2' }, 'Create a.txt');
+  assert.deepEqual((await arrive()).ids, ['alba-2']);
+  assert.deepEqual(await readFile(path.join(photos, 'alba.jpg')), before);
+  // By the title it has now, when that can only be one; and a new photograph with the old title is told the truth.
+  await send({ 'b.jpg': 'lago-verticale.jpg' }, 'Add files via upload\n\nsostituisce: Vecchia');
+  const renamed = await arrive();
+  assert.ok(renamed.ids.includes('alba'));
+  await file(renamed);
+  await send({ 'c.jpg': 'nebbia-a-valle.jpg' }, 'Add files via upload\n\ntitolo: Alba\ndescrizione: x');
+  assert.match((await arrive()).why['c.jpg'], /c'è già «Vecchia», che all'inizio aveva questo titolo[\s\S]*«sostituisce: #foto=alba»/);
 });
 
 test('run again after a stop halfway, a photograph already in the gallery is only filed away', async () => {
@@ -311,18 +335,122 @@ test('another photograph under the name of one that waits does not get its words
 });
 
 test('lines that say of no photograph are not lost in silence', async () => {
+  const head = () => git(inbox, 'rev-parse', 'HEAD');
   await send({ 'a.jpg': 'alba-in-quota.jpg', 'b.jpg': 'lago-verticale.jpg' });
-  assert.equal((await arrive()).unheard, undefined);
+  assert.deepEqual((await arrive()).unheard, []);
   // The same file sent again, when two wait: nothing says which one it was.
   await send({ 'a.jpg': 'alba-in-quota.jpg' }, `Add files via upload\n\n${FOUR}`);
-  assert.deepEqual((await arrive()).unheard, { sha: await git(inbox, 'rev-parse', 'HEAD') });
-  // Written in the box of the page that already holds the words.
-  await send({ 'a.txt': 'titolo: Uno\ndescrizione: x' }, 'Create a.txt\n\nluogo: Gleno');
-  const { unheard, ids } = await arrive();
-  assert.ok(unheard);
-  assert.deepEqual(ids, ['uno']);
-  await send({ 'b.txt': 'titolo: Due\ndescrizione: x' }, 'Create b.txt');
-  assert.equal((await arrive()).unheard, undefined);
+  const lost = [await head()];
+  // Also when something else has come after it, and when they were written beside a file that has nothing to do with it.
+  await send({ 'README.md': '# Ciao\n' }, 'Update README.md\n\nnascosta: sì');
+  lost.unshift(await head());
+  await send({ 'a.txt': 'titolo: Uno\ndescrizione: x' }, 'Create a.txt');
+  const done = await arrive();
+  assert.deepEqual([done.ids, done.unheard], [['uno'], lost]);
+  await file(done);
+  assert.deepEqual((await arrive()).unheard, []); // it has been said
+});
+
+test('the same files sent again together, each under its name: the lines count, those above the names too', async () => {
+  const both = { 'a.jpg': 'alba-in-quota.jpg', 'b.jpg': 'lago-verticale.jpg' };
+  const words = 'a.jpg\ntitolo: Uno\ndescrizione: x\n\nb.jpg\ntitolo: Due\ndescrizione: x';
+  await send(both, `Add files via upload\n\nAspettate il permesso di Mario\n\n${words}`);
+  assert.equal((await arrive()).stopped.length, 2);
+  await send(both, `Add files via upload\n\nluogo: Gleno\n\n${words}`);
+  const { ready, unheard } = await arrive();
+  assert.deepEqual(
+    ready.map(({ title, shown }) => [title, shown.location]),
+    [
+      ['Uno', 'Gleno'],
+      ['Due', 'Gleno'],
+    ],
+  );
+  assert.deepEqual(unheard, []);
+});
+
+test('what is written in the message of the page counts with the page', async () => {
+  const page = 'titolo: Uno\ndescrizione: x\nluogo:\ntemi:\n';
+  let n = 0;
+  /** One photograph, its page, and the message of the commit that saves the page. */
+  const answer = async (message, files = {}, first = 'Add files via upload') => {
+    n += 1;
+    const photo = `${n}.jpg`;
+    await send({ [photo]: 'alba-in-quota.jpg' }, first);
+    await send({ [`${photo}.txt`]: page.replace('Uno', `Prova ${n}`), ...files }, message.replaceAll('X', photo));
+    if (n % 2) await send({ [`altro-${n}.txt`]: 'x' }); // something else has come before the work began
+    const { ready, stopped, why } = await arrive();
+    return { ready: ready.find((one) => one.photo === photo), why: why[photo], stopped: stopped.find((one) => one.photo === photo) };
+  };
+  for (let twice = 0; twice < 2; twice += 1) {
+    for (const message of ['Create X.txt\n\nnascosta: sì', 'Create X.txt\n\nX\nnascosta: sì']) {
+      const { why, stopped } = await answer(message);
+      assert.match(why, /resta qui e non la vede nessuno/, message);
+      assert.match(stopped.template, /^titolo: Prova \d+\ndescrizione: x\n[\s\S]*nascosta: sì\n$/);
+    }
+    for (const message of ['Create X.txt\n\nAspetta a pubblicarla', 'Non pubblicare ancora'])
+      assert.match((await answer(message)).why, /non so se vuoi nasconderla/, message);
+    assert.match((await answer('Create X.txt\n\ntitolo: Un altro')).why, /la voce «titolo» c'è due volte/);
+    assert.equal((await answer('Create X.txt\n\nluogo: Gleno')).ready.shown.location, 'Gleno');
+    const { ready } = await answer('Create X.txt\n\nEcco le righe\n# un appunto');
+    assert.match(ready.notes.join(), /non ho usato quello che hai scritto nel riquadro: «Ecco le righe»/);
+  }
+
+  // Everything in one upload: the photograph, its text, and the message.
+  await send({ 'insieme.jpg': 'lago-verticale.jpg', 'insieme.txt': 'titolo: Insieme\ndescrizione: x' }, 'x\n\nnascosta: sì');
+  const together = await arrive();
+  assert.match(together.why['insieme.jpg'], /resta qui e non la vede nessuno/);
+  // The next answer is a new one: what was said before is over.
+  await send({ 'insieme.txt': 'titolo: Insieme\ndescrizione: xx' }, 'Update insieme.txt');
+  assert.ok((await arrive()).ids.includes('insieme'));
+});
+
+test('a title of the commit that asks to wait is asked about, one that is the title of the photograph is not', async () => {
+  await send({ 'a.jpg': 'alba-in-quota.jpg' }, `Non pubblicare ancora\n\n${FOUR}`);
+  const { why, stopped } = await arrive();
+  assert.match(why['a.jpg'], /non so se vuoi nasconderla \(«Non pubblicare ancora»\)/);
+  assert.equal(stopped[0].template, `${FOUR}\nnascosta:\n# Non pubblicare ancora\n`);
+  await send({ 'a.jpg.txt': stopped[0].template.replace('nascosta:', 'nascosta: no') }, 'Create a.jpg.txt');
+  assert.deepEqual((await arrive()).ids, ['lago-nero-all-alba']);
+  await send({ 'b.jpg': 'lago-verticale.jpg' }, 'Privata\n\ntitolo: Privata\ndescrizione: Un cartello su un cancello');
+  assert.ok((await arrive()).ids.includes('privata'));
+});
+
+test('two photographs with the same name and another ending: each has its own page', async () => {
+  await send({ 'IMG_1.jpg': 'alba-in-quota.jpg' }, 'Add files via upload\n\ntitolo: Il jpg');
+  await sharp(path.join(originals, 'lago-verticale.jpg')).png().toFile(path.join(inbox, 'IMG_1.png'));
+  await send({}, 'Add files via upload\n\ntitolo: Il png');
+  const { stopped } = await arrive();
+  assert.deepEqual(
+    stopped.map(({ page }) => page),
+    [
+      { path: 'IMG_1.jpg.txt', exists: false },
+      { path: 'IMG_1.png.txt', exists: false },
+    ],
+  );
+  // A text that does not say which one is asked about, and goes on being asked about when one of them has gone.
+  await send({ 'IMG_1.txt': 'titolo: Il jpg\ndescrizione: Quello in jpg' }, 'Create IMG_1.txt');
+  const both = await arrive();
+  assert.deepEqual([both.ids, both.orphans], [[], []]);
+  for (const photo of ['IMG_1.jpg', 'IMG_1.png']) assert.match(both.why[photo], /«IMG_1\.txt» può parlare di più di una foto/);
+  await send({ 'IMG_1.jpg.txt': 'titolo: Il jpg\ndescrizione: Quello in jpg' }, 'Create IMG_1.jpg.txt');
+  const one = await arrive();
+  assert.deepEqual([one.ids, one.ready[0].photo], [['il-jpg'], 'IMG_1.jpg']);
+  await file(one);
+  assert.match((await arrive()).why['IMG_1.png'], /può parlare di più di una foto/);
+  await send({ 'IMG_1.png.txt': 'titolo: Il png\ndescrizione: Quello in png' }, 'Create IMG_1.png.txt');
+  const two = await arrive();
+  assert.deepEqual([two.ids, two.ready[0].photo, two.orphans], [['il-png'], 'IMG_1.png', ['IMG_1.txt']]);
+});
+
+test('formats that cannot be read: one message, with the lines ready to be used again', async () => {
+  await send({ 'IMG_1.HEIC': 'heic' }, `Add files via upload\n\n${FOUR}`);
+  const { stopped, unheard } = await arrive();
+  assert.deepEqual([stopped[0].broken, stopped[0].template, unheard], [true, `${FOUR}\n`, []]);
+  // A RAW beside its JPEG asks for nothing: the words are those of the JPEG.
+  await send({ 'DSCF1.JPG': 'alba-in-quota.jpg', 'DSCF1.RAF': 'raw' }, `Add files via upload\n\n${FOUR}`);
+  const { ids, why } = await arrive();
+  assert.deepEqual(ids, ['lago-nero-all-alba']);
+  assert.equal(why['DSCF1.RAF'], 'è un RAW');
 });
 
 test('a text that was not saved in UTF-8 is shown before it is used', async () => {
@@ -346,6 +474,14 @@ test('the words of another photograph with the same file name are left alone', a
   const { ready, orphans } = await arrive();
   assert.deepEqual([ready[0].title, ready[0].note, ready[0].shown.location], ['Bosco nuovo', undefined, undefined]);
   assert.deepEqual(orphans, ['DSCF0001.txt']);
+  // While that photograph waits for a word, the page to correct is the one that is there already.
+  await git(inbox, 'mv', 'DSCF0001.txt', 'DSCF0001.jpg.txt');
+  await git(inbox, 'rm', '-q', 'DSCF0001.jpg');
+  await commit('via');
+  await send({ 'DSCF0001.jpg': 'cresta-panoramica.jpg' }, 'Add files via upload\n\ntitolo: Cresta nuova');
+  const { stopped: again, orphans: none } = await arrive();
+  assert.deepEqual([again[0].page, none], [{ path: 'DSCF0001.jpg.txt', exists: true }, []]);
+  await git(inbox, 'rm', '-q', 'DSCF0001.jpg', 'DSCF0001.jpg.txt');
   // ...and if that came without any, or without names, it is asked: first the text and then the photograph may be right.
   await send({ 'prima.txt': 'titolo: Prima il testo\ndescrizione: E poi la foto' }, 'Create prima.txt');
   await send({ 'prima.jpg': 'nebbia-a-valle.jpg' }, 'Add files via upload\n\nuna riga senza voce');

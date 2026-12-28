@@ -29,27 +29,31 @@ function block(text) {
 export const mark = (what) => `<!-- foto: ${encodeURIComponent(what)} -->`;
 
 /** The issue for a photograph that waits. */
-export function waitingIssue({ name, photo, note, reasons, template, broken, confirm }, { repository, who }) {
-  const page = `https://github.com/${repository}`;
+export function waitingIssue({ name, photo, page, reasons, template, broken, confirm }, { repository, who }) {
+  const here = `https://github.com/${repository}`;
   const folder = path.posix.dirname(photo);
-  const upload = `${page}/upload/main${folder === '.' ? '' : `/${inPath(folder)}`}`;
-  const remove = `${page}/delete/main/${inPath(photo)}`;
+  const upload = `${here}/upload/main${folder === '.' ? '' : `/${inPath(folder)}`}`;
+  const remove = `${here}/delete/main/${inPath(photo)}`;
   let what;
   if (broken) {
-    what = `Esportala di nuovo in JPEG e [caricala](${upload}) con lo stesso nome. Le righe che hai già scritto restano: non serve ripeterle.`;
+    const written = /: \S/.test(template); // the lines to use again, if there are any
+    const again = `[caricala](${upload}) con ${written ? 'queste' : 'le sue'} righe`;
+    what = /\.jpe?g$/i.test(photo)
+      ? `Esportala di nuovo in JPEG e ${again}. Se il nome non è identico, maiuscole comprese, poi [cancella questo file](${remove}).`
+      : `Esportala in JPEG e ${again}, poi [cancella questo file](${remove}).`;
+    if (written) what += `\n\n${block(template.trimEnd())}`;
   } else if (!template) {
     what = `Se è una foto, esportala in JPEG e [caricala](${upload}) con le sue righe. Poi [cancella questo file](${remove}).`;
   } else {
-    const text = inPath(photo.replace(/\.[^./]+$/, '.txt'));
-    const ready = `${page}/new/main?filename=${text}&value=${inUrl(template)}`;
+    const ready = `${here}/new/main?filename=${inPath(page.path)}&value=${inUrl(template)}`;
     const short = ready.length < 6000; // a longer address is refused
-    if (note)
-      what = `**[Correggi qui](${page}/edit/main/${inPath(note)})**: le righe devono diventare così. Poi premi «Commit changes»${confirm ? ' (se sono già giuste aggiungi una riga vuota in fondo, altrimenti il tasto resta spento)' : ''}.`;
+    if (page.exists)
+      what = `**[Correggi qui](${here}/edit/main/${inPath(page.path)})**: le righe devono diventare così. Poi premi «Commit changes»${confirm ? ' (se sono già giuste aggiungi una riga vuota in fondo, altrimenti il tasto resta spento)' : ''}.`;
     else if (short)
       what = `**[Completa qui](${ready})**: si apre una pagina con le righe già pronte. Correggile o completale, poi premi «Commit changes».`;
     else
       what = `**[Completa qui](${ready.replace(/&value=.*$/, '')})**: copia nella pagina che si apre queste righe, corrette. Poi premi «Commit changes».`;
-    what += `\n\n${block(template.trimEnd())}`;
+    what += ` Una risposta scritta qui sotto non la leggo.\n\n${block(template.trimEnd())}`;
     if (/^# /m.test(template)) {
       what +=
         '\n\nLe righe che cominciano con # sono appunti per te e non vengono pubblicate: se una è un testo, spostalo accanto alla sua voce.';
@@ -57,9 +61,9 @@ export function waitingIssue({ name, photo, note, reasons, template, broken, con
   }
   const first = reasons[0].replace(/\s*\(.*$/, '');
   const end =
-    template || broken
+    template && !broken
       ? `Quando sarà online chiudo io questa segnalazione. Le altre foto non ne risentono. Se hai cambiato idea, [cancella la foto](${remove}).`
-      : "Quando il file non c'è più chiudo io questa segnalazione.";
+      : "Quando questo file non c'è più, o al suo posto ce n'è uno buono, chiudo io questa segnalazione.";
   return {
     title: `${name}: ${first.length > 90 ? `${first.slice(0, 89)}…` : first}`,
     body: `@${who} **${plain(name)}** è arrivata, ma non può ancora andare nella galleria:\n\n${list(reasons)}\n\n${what}\n\n${end}\n\n${mark(photo)}`,
@@ -117,8 +121,8 @@ const TROUBLE = {
   },
   vecchia: {
     title: 'Hai riavviato solo metà del lavoro',
-    text: () =>
-      'Le foto erano state preparate la volta prima, e intanto la galleria può essere cambiata: per sicurezza non ho mandato nulla.',
+    text: ({ repository }) =>
+      `Le foto erano state preparate la volta prima, e intanto la galleria può essere cambiata: per sicurezza non ho mandato nulla. Quelle che trovi in [pubblicate](https://github.com/${repository}/tree/main/pubblicate) sono già nella galleria.`,
   },
   pubblico: {
     title: 'Questo repository è pubblico: gli originali si vedono',
@@ -136,7 +140,7 @@ export function troubleIssue(reason, context) {
   const { title, text } = TROUBLE[reason] ?? TROUBLE.altro;
   return {
     title,
-    body: `@${context.who} ${text(context)}\n\nLe foto restano in attesa, non si è perso nulla. Quando è a posto [avvia di nuovo](https://github.com/${context.repository}/actions/workflows/pubblica.yml) con «Run workflow».\n\n${mark(stage(reason))}`,
+    body: `@${context.who} ${text(context)}\n\nLe foto che sono ancora qui restano in attesa, non si è perso nulla. Quando è a posto [avvia di nuovo](https://github.com/${context.repository}/actions/workflows/pubblica.yml) con «Run workflow».\n\n${mark(stage(reason))}`,
   };
 }
 
@@ -206,20 +210,27 @@ async function main() {
     who: process.env.GITHUB_ACTOR ?? repository.split('/')[0],
     runUrl: `https://github.com/${repository}/actions/runs/${process.env.GITHUB_RUN_ID ?? ''}`,
   };
-  const ask = async (method, where, body) => {
-    const response = await fetch(`${api}/repos/${repository}${where}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${token}`,
-        accept: 'application/vnd.github+json',
-        'x-github-api-version': '2022-11-28',
-        'user-agent': 'arrivo-foto',
-      },
-      body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(30000),
-    });
-    if (!response.ok) throw new Error(`${method} ${where}: HTTP ${response.status}`);
-    return response.json();
+  const ask = async (method, where, body, tries = 3) => {
+    try {
+      const response = await fetch(`${api}/repos/${repository}${where}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: 'application/vnd.github+json',
+          'x-github-api-version': '2022-11-28',
+          'user-agent': 'arrivo-foto',
+        },
+        body: body && JSON.stringify(body),
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!response.ok) throw new Error(`${method} ${where}: HTTP ${response.status}`);
+      return await response.json();
+    } catch (error) {
+      // Only a question can be asked twice: a message sent again might appear twice.
+      if (method !== 'GET' || tries < 2) throw error;
+      await sleep(1000);
+      return ask(method, where, body, tries - 1);
+    }
   };
   // A message that does not get through must not take the others with it.
   const say = async (work) => {
@@ -265,6 +276,12 @@ async function main() {
   const results = await readFile(path.join(out, 'arrivo.json'), 'utf8').catch(() => null);
   if (!results) return trouble('preparazione');
   const { head, site, problem, ready, stopped, orphans, unheard } = JSON.parse(results);
+  const outcome = await readFile(path.join(out, 'spedizione'), 'utf8').then(
+    (text) => text.trim(),
+    () => (ready?.some((item) => !item.already) ? 'altro' : ''), // nothing to send, nothing sent
+  );
+  // Something has changed since the preparation, and the run for that change is already in line: it will do the talking.
+  if (outcome === 'superata') return console.log('Nel frattempo è arrivato altro: se ne occupa la prossima esecuzione.');
   if (problem) {
     context.problem = problem;
     process.exitCode = 1; // the preparation did its part, but the photographs are still here: the run must not look fine
@@ -273,14 +290,18 @@ async function main() {
   for (const issue of about('preparazione')) await say(() => close(issue, 'completed', 'Ora la preparazione funziona: chiudo.'));
 
   for (const item of stopped) {
-    const answer = `**${plain(item.name)}** aspetta ancora:\n\n${list(item.reasons)}\n\nQui sopra trovi le righe aggiornate.`;
+    const lines = item.template ? '\n\nQui sopra trovi le righe aggiornate.' : '';
+    const answer = `**${plain(item.name)}** aspetta ancora:\n\n${list(item.reasons)}${lines}`;
     await say(() => report(item.photo, waitingIssue(item, context), { now: item.sha === head, answer }));
   }
   for (const file of orphans) await say(() => report(file, orphanIssue(file, context)));
-  // Lines that say of no photograph, in the last upload: they were not used, and silence would look like a yes.
-  if (unheard && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch') {
-    const body = `@${context.who} nel riquadro ci sono delle righe che non dicono di quale foto parlano, e non le ho usate. Se sono per una foto che aspetta, scrivile nella pagina della sua [segnalazione](https://github.com/${repository}/issues); se sono per una foto nuova, caricala insieme alle sue righe.`;
-    await say(() => ask('POST', `/commits/${commit(unheard.sha)}/comments`, { body }));
+  // Lines that say of no photograph: they were not used, and silence would look like a yes. It is said once.
+  for (const sha of unheard.slice(0, 5)) {
+    const body = `@${context.who} nel riquadro ci sono delle righe che non dicono di quale foto parlano, e non le ho usate. Se sono per una foto che aspetta, scrivile nella pagina della sua [segnalazione](https://github.com/${repository}/issues); se sono per una foto nuova, caricala insieme alle sue righe.\n\n${mark('righe')}`;
+    await say(async () => {
+      const said = await ask('GET', `/commits/${commit(sha)}/comments`);
+      if (!said.some((comment) => comment.body.includes(mark('righe')))) await ask('POST', `/commits/${commit(sha)}/comments`, { body });
+    });
   }
   // An issue about something that is no longer here has nothing left to say.
   const here = new Set([...[...stopped, ...ready].map(({ photo }) => photo), ...orphans, 'spedizione', 'preparazione'].map(mark));
@@ -296,12 +317,8 @@ async function main() {
       );
   }
 
-  const sent = await readFile(path.join(out, 'spedizione'), 'utf8').then(
-    (text) => text.trim(),
-    () => (ready.some((item) => !item.already) ? 'altro' : ''), // nothing to send, nothing sent
-  );
-  if (sent && sent !== 'ok') return trouble(sent);
-  if (sent) for (const issue of about('spedizione')) await say(() => close(issue, 'completed', 'Ora la consegna funziona: chiudo.'));
+  if (outcome && outcome !== 'ok') return trouble(outcome);
+  if (outcome) for (const issue of about('spedizione')) await say(() => close(issue, 'completed', 'Ora la consegna funziona: chiudo.'));
   if (!ready.length) return;
 
   const expected = ready.filter((item) => !item.hidden);

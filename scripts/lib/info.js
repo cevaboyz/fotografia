@@ -83,13 +83,28 @@ const LABEL_LINE = /^[^\p{L}#]*(\p{L}[\p{L}\p{M}'’()[\] _-]{0,40}?)[\s*_]*(?:(
 // Names that do not turn up in the middle of a sentence with a colon after them, as "data" or "posto" may. Found further
 // on in a line they say that several lines were pasted in a box that holds only one.
 const NEXT_NAME =
-  /\s+(?=[^\p{L}\p{N}\s]{0,3}\s?(?:titolo|descrizione|luogo|temi|didascalia|pellicola|sostituisce|nascosta|in evidenza|title|description|location|tags|caption|hidden)(?: \(?inglese\)?)?[\s*]*[:：=])/giu;
+  /\s+(?=[^\p{L}\p{N}\s]{0,3}\s?(?:titolo|descrizione|luogo|località|temi|tags?|hashtag|didascalia|pellicola|sostituisce|nascosta|in evidenza|title|description|location|caption|hidden)(?: \(?inglese\)?)?[\s*]*[:：=])/giu;
 // Nor do sentences begin with these: a line that does has lost its colon. ("Nascosta tra gli alberi" may be a sentence.)
 const NO_COLON =
   /^[^\p{L}#]*((?:titolo|descrizione|luogo|temi|didascalia|pellicola|sostituisce)(?: \(?inglese\)?)?|(?:nascosta|in evidenza)(?=\s+(?:s[iì]|no|yes)\s*$))\s+(\S.*)$/iu;
-// A photograph that perhaps must not be seen: whatever the form, better to ask.
+// A name that is only a word of a sentence ("luogo di culto", "un bel luogo: il lago") has a small word after it.
+const SENTENCE =
+  /^(?:di|dei|del|dell[aeo]|degli|da|dal|dall[aeo]|in|nel|nell[aeo]|a|al|all[aeo]|e|ed|o|che|con|per|su|sul|sull[aeo]|tra|fra|il|lo|la|i|gli|le|un|un[ao]|è|dove|quasi|of|the|an|on|with|where|that)(?=\s)|^(?:d|l|un|dell|dall|nell|all|sull)['’]/u;
+// A photograph that perhaps must not be seen: whatever the form, better to ask. A line that speaks of publishing is
+// never the text of a photograph.
 const KEEP =
-  /^[^\p{L}#]*(?:(?:nascosta|nascondi(?:la)?|hidden|privat[ao])(?:\s+(?:per|ancora|al momento|finch|fino)\b.*)?|(?:da )?non pubblicar.*)[\s.!]*$/iu;
+  /^[^\p{L}#]*(?:nascosta|nascondi(?:la)?|hidden|privat[ao])(?:\s+(?:per|ancora|al momento|finch|fino)\b.*)?[\s.!]*$|(?<!\p{L})(?:pubblicar\p{L}*|pubblical\p{L}*|(?:to|not|don['’]t) publish|online)(?!\p{L})/iu;
+// The same question for words that stand around the lines, where they would only be a message: the title of the commit,
+// its text when the lines are in a file. Here a single word is enough.
+const WAIT = String.raw`aspett\p{L}*|attend\p{L}*|attes[ao]|privat\p{L}*|riservat\p{L}*|nascost\p{L}*|nascond\p{L}*|segret\p{L}*|bozz[ae]|permess\p{L}*|autorizz\p{L}*|pubblic\p{L}*|online|sospes\p{L}*|embargo|wait|private|hidden|draft|publish\p{L}*|non (?:ancora|subito|adesso|ora|mett\p{L}*|us\p{L}*|mostr\p{L}*|condivid\p{L}*)`;
+// Above the names of the files a line should be a heading, so there even less is enough.
+const MAYBE = String.raw`non|no|mai|ancora|prima|dopo|poi|finch[eé]|fino|per (?:ora|me)|solo|rived\p{L}*|controll\p{L}*|conferm\p{L}*|approv\p{L}*|verific\p{L}*|decid\p{L}*|stop|ferm\p{L}*|pausa|concorso|not|don['’]?t|until|after|before|later`;
+const word = (list) => new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, 'iu');
+const CAREFUL = word(WAIT);
+const NOT_A_HEADING = word(`${WAIT}|${MAYBE}`);
+/** True for words that may be asking to wait, wherever they are. */
+export const careful = (text) => CAREFUL.test(text);
+const maybeHidden = (words) => `non so se vuoi nasconderla («${short(words)}»): dopo «nascosta:» scrivi sì o no`;
 const HASHTAGS = /^(?:#[\p{L}\p{M}\p{N}_-]+[\s,;]*)+$/u;
 
 /**
@@ -126,6 +141,7 @@ function unquote(value) {
  *   slips    names that were misspelt, and what they were taken for
  *   strays   lines without a clear place, each with the reason: { line, why, guessed: [the fields it was put under] }
  *   guesses  where those lines were probably meant to go: to be shown, never to be used
+ *   longer   descriptions and captions with the lines that perhaps go on with them: to be shown as well
  */
 export function readFields(text) {
   const raw = {};
@@ -133,6 +149,7 @@ export function readFields(text) {
   const strays = [];
   const guesses = {};
   const twice = {};
+  const full = {}; // as raw, for the long texts, with their doubtful lines
   const plain = []; // the lines before any name
   let open = null; // the description or the caption that a line without a name goes on with
   let empty = null; // the name above, when nothing is written beside it
@@ -160,9 +177,18 @@ export function readFields(text) {
     const lost = NO_COLON.exec(words);
     const pieces = words.split(NEXT_NAME);
     if (pieces.length > 1 && !/\p{L}/u.test(pieces[0])) pieces.splice(0, 2, `${pieces[0]} ${pieces[1]}`); // only a bullet
-    if (KEEP.test(words)) {
-      stray(words, `non so se vuoi nasconderla («${short(words)}»): dopo «nascosta:» scrivi sì o no`);
+    const inner = pieces.length === 2 && LONG.has(label?.field) && SENTENCE.test(labelOf(pieces[1])?.value ?? '');
+    if (!label?.field && KEEP.test(words)) {
+      stray(words, maybeHidden(words));
       guesses.hidden ??= '';
+    } else if (inner && !raw[label.field] && !/["“”«»]/u.test(label.value)) {
+      // "descrizione: Un bel luogo: il lago" is one sentence. Between quotes, in the page, it is not asked again.
+      const { field, value } = label;
+      strays.push({ line: words, why: `non so se è una frase sola o due voci: «${short(words)}»`, guessed: [field], placed: true });
+      raw[field] = value;
+      full[field] = `"${value}"`;
+      open = null;
+      empty = null;
     } else if (pieces.length > 1 && !(label?.field && /^["“«]/u.test(label.value))) {
       const inside = readFields(pieces.join('\n'));
       empty = null;
@@ -178,13 +204,21 @@ export function readFields(text) {
         if (LONG.has(field) && !raw[field]) open = field;
         else if (!value) empty = field;
         raw[field] ||= value;
+        full[field] ||= value;
       }
     } else if (label) {
       stray(words, `non conosco la voce «${label.written}»: «${short(words)}»`, label.meant ? { [label.meant]: label.value } : {});
+    } else if (lost && open && raw[open] && SENTENCE.test(lost[2])) {
+      const why = `non so se la riga «${short(words)}» continua la ${NAME[open]} o è un'altra voce`;
+      strays.push({ line: words, why, guessed: [open], placed: true });
+      full[open] = `${full[open]} ${words}`;
     } else if (lost) {
       stray(words, `mancano i due punti dopo «${lost[1]}»: «${short(words)}»`, { [FIELD_OF.get(normalize(lost[1]))]: lost[2] });
-    } else if (open) raw[open] = `${raw[open]} ${words.replace(/^[-*•]\s+/, '')}`.trim();
-    else if (empty) {
+    } else if (open) {
+      const more = words.replace(/^[-*•]\s+/, '');
+      raw[open] = `${raw[open]} ${more}`.trim();
+      full[open] = `${full[open]} ${more}`.trim();
+    } else if (empty) {
       const field = empty; // it may be a list, one line after the other
       stray(words, `il testo di «${NAME[field]}» va sulla stessa riga del nome`, { [field]: words.replace(/^[-*•]\s+/, '') });
       if (field !== 'tags') empty = null;
@@ -197,6 +231,7 @@ export function readFields(text) {
     guesses[field] = raw[field];
     delete raw[field];
   }
+  const longer = Object.fromEntries(Object.entries(full).filter(([field, value]) => LONG.has(field) && raw[field] && value !== raw[field]));
   for (const field of Object.keys(raw)) raw[field] = unquote(raw[field]);
   // The two boxes of the page filled as they come: the title in one, and in the other a sentence without its name.
   if (!Object.keys(raw).length && !strays.length) {
@@ -208,8 +243,14 @@ export function readFields(text) {
     const why = (line) => `non capisco a quale voce appartiene la riga «${short(line)}»`;
     strays.unshift(...plain.map((line) => ({ line, why: why(line), guessed: title ? ['title'] : [] })));
   }
-  return { raw, slips, strays, guesses };
+  return { raw, slips, strays, guesses, longer };
 }
+/** What is only a message in a text, on one line: without the notes (#) and what tools have signed. */
+export const loose = (text) =>
+  lines(text)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#') && !TRAILER.test(line))
+    .join(' ');
 /** True when a text says something with a name in front: it is about a photograph, and not only a message. */
 export const speaks = (text) => {
   const { raw, strays } = readFields(text);
@@ -221,84 +262,159 @@ const bare = (name) => name.replace(/\.[^./]+$/, '');
 const fold = (name) => name.normalize('NFC').toLowerCase();
 const ENDING = String.raw`\.(?:jpe?g|png|tiff?|webp|hei[cf]|raf|dng|cr[23]|nef|arw)`;
 
+// What may stand before the name of a file: a bullet, a number, the word "foto".
+const BEFORE = /^(?:[\s#*>•"'“«([–-]+|\d{1,3}[.)]\s+|(?:foto|file|immagine|photo|image)(?:\s*:\s*|\s+)(?=\S))/iu;
+
 /**
  * The photographs a line opens the part of: { photos, written, rest }. A line does so when it begins with the name of a
- * file, after a bullet, a number or the word "foto"; what comes after the name is the first line of that part.
+ * file; what comes after the name is the first line of that part.
  *   photos   paths; none if no photograph has that name, more than one if several do
+ *   others   photographs that were here already: only their whole name counts
  *   apart    true for the first line of a text or after an empty one. Elsewhere the line may be the continuation of a
  *            description, so it must be nothing but a name (or have one of our lines after it).
  */
-function headingOf(line, photos, apart) {
-  const start = line
-    .normalize('NFC')
-    .replace(/^(?:[\s#*>•"'“«([–-]+|\d{1,3}[.)]\s+|(?:foto|file|immagine|photo|image)\b[\s:]*(?=\S))*/iu, '');
-  const known = photos.flatMap((photo) => [photo, base(photo)]).sort((x, y) => y.length - x.length);
-  const whole = known.find((name) => fold(start).startsWith(fold(name)) && !/^[\p{L}\p{N}_-]/u.test(start.slice(fold(name).length)));
+function headingOf(line, photos, others, apart) {
+  const all = [...photos, ...others];
+  const known = all.flatMap((photo) => [photo, base(photo)]).sort((x, y) => y.length - x.length);
+  const nameAt = (text) => known.find((name) => fold(text).startsWith(fold(name)) && !/^[\p{L}\p{N}_-]/u.test(text.slice(name.length)));
+  const written = line.normalize('NFC').trim();
+  // One thing at a time: the name itself may begin with a number, or with "foto".
+  let start = written;
+  let whole = nameAt(start);
+  while (!whole && BEFORE.test(start)) {
+    start = start.replace(BEFORE, '');
+    whole = nameAt(start);
+  }
   // A name that did not arrive, or that has another ending (.jpg for .jpeg). One with spaces must have the line for itself.
   const unknown = new RegExp(`^(?:[^\\s:]+${ENDING}(?![\\p{L}\\p{N}])|[^:]+${ENDING}(?=[\\s:*"'”»)\\]]*$))`, 'iu').exec(start)?.[0];
-  const written = whole?.normalize('NFC') ?? unknown;
-  if (written) {
-    const rest = start.slice(written.length).replace(/^[\s:,;.*"'”»)\]–-]+/, '');
-    if (!apart && ((rest && !isField(rest)) || (!whole && /\s/.test(written)))) return null;
-    const same = (key) => photos.filter((photo) => key(photo) === key(written) || key(base(photo)) === key(written));
-    const exact = photos.filter((photo) => fold(photo) === fold(written));
-    return { photos: [exact, same(fold), same((name) => fold(bare(name)))].find((some) => some.length) ?? [], written, rest };
+  const name = whole ?? unknown;
+  if (name) {
+    const rest = start.slice(name.length).replace(/^[\s:,;.*"'”»)\]–-]+/, '');
+    if (!apart && ((rest && !isField(rest)) || (!whole && /\s/.test(name)))) return null;
+    const same = (list, key) => list.filter((photo) => key(photo) === key(name) || key(base(photo)) === key(name));
+    const found = [
+      // With its folder it can be only one. Without, "DSCF1.jpg" may also be the one in another folder.
+      name.includes('/') ? all.filter((photo) => fold(photo) === fold(name)) : [],
+      same(all, fold),
+      same(photos, (one) => fold(bare(one))),
+    ];
+    return { photos: found.find((some) => some.length) ?? [], written: name, rest };
   }
   // Without its ending a name may also be a word of the text ("lago"): it counts at the head of a part, where there are several.
   if (!apart || photos.length < 2) return null;
-  const name = fold(start.replace(/[\s:*"'”»)\]]+$/, ''));
-  const found = photos.filter((photo) => [photo, base(photo)].some((one) => fold(bare(one)) === name));
-  return found.length ? { photos: found, written: name, rest: '' } : null;
+  const words = [written, start].map((text) => fold(text.replace(/[\s:*"'”»)\]]+$/, '')));
+  const found = photos.filter((photo) => [photo, base(photo)].some((one) => words.includes(fold(bare(one)))));
+  return found.length ? { photos: found, written: words[0], rest: '' } : null;
+}
+
+/** The photographs whose whole name opens a part of a text. */
+export const namedIn = (text, photos) => {
+  let apart = true;
+  const found = new Set();
+  for (const line of lines(text)) {
+    for (const photo of headingOf(line, [], photos, apart)?.photos ?? []) found.add(photo);
+    apart = !line.trim();
+  }
+  return [...found];
+};
+
+/** Divides a part where, after an empty line, a title or a description comes when the part had something in it already. */
+function divideAgain(part) {
+  const parts = [{ ...part, lines: [] }];
+  let begun = false;
+  for (const [i, line] of part.lines.entries()) {
+    const field = labelOf(line)?.field;
+    if (['title', 'alt'].includes(field) && begun && !part.lines[i - 1]?.trim()) parts.push({ photos: [], lines: [] });
+    parts.at(-1).lines.push(line);
+    begun ||= Boolean(field);
+  }
+  return parts;
+}
+
+/** True when a text says what a photograph is, and not only where, or whether to show it. */
+function describes(text) {
+  const { raw, guesses } = readFields(text);
+  return ['title', 'alt', 'replaces'].some((field) => raw[field] || guesses[field]) && speaks(text);
+}
+
+/** Divides a text into the parts that stand under the names of files. silent: the photographs that nothing describes. */
+function divide(text, photos, others, served) {
+  let parts = [{ photos: photos.length === 1 ? photos : [], lines: [] }]; // before any name: one that is alone needs none
+  const all = lines(text);
+  const blank = (i) => !all[i]?.trim();
+  for (const [i, line] of all.entries()) {
+    const head = headingOf(line, photos, others, blank(i - 1));
+    // under: the name is close to the words above it and far from those below, like a caption. over: the opposite.
+    if (head) parts.push({ ...head, lines: [head.rest], under: !blank(i - 1) && blank(i + 1), over: blank(i - 1) && !blank(i + 1) });
+    else parts.at(-1).lines.push(line);
+  }
+  const whoIsSilent = () => {
+    for (const part of parts) part.text = part.lines.join('\n').trim();
+    const described = parts.filter((part) => part.photos.length === 1 && describes(part.text)).map((part) => part.photos[0]);
+    return photos.filter((one) => !served.includes(one) && !described.includes(one));
+  };
+  let silent = whoIsSilent();
+  if (silent.length && photos.length > 1) {
+    // What looks like a new beginning in the words of another is probably theirs, and a name has been forgotten.
+    parts = parts.flatMap((part) => (part.photos.some((one) => served.includes(one)) ? [part] : divideAgain(part)));
+    silent = whoIsSilent();
+  }
+  return { parts, silent };
 }
 
 /**
- * What a text says about one photograph. photos: the paths of the photographs it can be about.
- * named: true when the text did not come with this photograph, so that only a part under its name counts.
- * Returns { texts }, the ones that are about it, from the weakest, or { doubt, guess }: why it is not clear, in plain
- * words, and the lines that were probably meant for it. notes: what else there is to say.
+ * What a text says about one photograph.
+ *   photos   the paths of those it came with: brought by the same commit, or whose text file was saved by it
+ *   others   those that were waiting already: it may be about them too, under their whole name
+ *   served   those of the first ones that have a text file in the same commit: they need no words here
+ * Returns { texts, own }, the ones that are about it (own: only those under its name, the last), or { doubt, guess }: why
+ * it is not clear, in plain words, and the lines that were probably meant for it. asides: words around the lines that may
+ * be asking to wait. notes: what else there is to say.
  */
-export function partFor(text, photo, photos, { named = false } = {}) {
-  const parts = [{ photos: [], lines: [] }]; // the first one is what comes before any name
-  let apart = true;
-  for (const line of lines(text)) {
-    const head = headingOf(line, photos, apart);
-    if (head) parts.push({ ...head, lines: [head.rest] });
-    else parts.at(-1).lines.push(line);
-    apart = !line.trim();
-  }
-  for (const part of parts) part.text = part.lines.join('\n').trim();
+export function partFor(text, photo, photos, { others = [], served = [] } = {}) {
+  const { parts, silent } = divide(text, photos, others, served);
   const [first, ...headed] = parts;
-  const alone = photos.length === 1 && !named; // then it needs no name
-  if (alone) first.photos = photos;
+  const alone = photos.length === 1;
   const mine = parts.filter((part) => part.text && part.photos.includes(photo));
   // With an empty line between them: a text does not go on from one part to the next.
   const own = mine.map((part) => part.text).join('\n\n');
-  if (named) return { texts: own && mine.every((part) => part.photos.length === 1) ? [own] : [], notes: [] };
-
+  const came = photos.includes(photo);
+  if (!came && !own) return { texts: [], asides: [], notes: [] };
+  // Words for a photograph that was here already, while one that came with them has none: the name may be the wrong one,
+  // left from the time before. They are shown beside the photograph that has come, and both are asked about.
+  if (!came && silent.length) {
+    const doubt = `con il suo nome ci sono delle righe arrivate insieme a «${base(silent[0])}», che è rimasta senza: conferma quali sono quelle di questa foto`;
+    return { doubt, asides: [], notes: [] };
+  }
   const several = mine.find((part) => part.photos.length > 1)?.photos;
   if (several) {
-    const doubt = `ci sono ${several.length} foto che si chiamano «${base(photo)}»: scrivi anche la cartella, per esempio «${photo}»`;
-    return { doubt, notes: [] };
+    const doubt = `ci sono ${several.length} foto che si chiamano «${base(photo)}», in cartelle diverse, e non so di quale parla quello che hai scritto`;
+    return { doubt, asides: [], notes: [] };
   }
-  const describes = (words) => {
-    const { raw, guesses } = readFields(words);
-    return speaks(words) && Boolean(raw.title || raw.alt || guesses.title || guesses.alt);
-  };
+  if (!came) return { texts: [own], own, asides: [], notes: [] };
+
   const nameless = !alone && describes(first.text);
   // Place and themes written once, above the first name, are those of every photograph of the upload.
   const shared = !alone && !nameless && speaks(first.text) ? [first.text] : [];
-  const ask = (doubt, guess = '') => ({ doubt, guess: [...shared, guess].join('\n\n').trim(), notes: [] });
-  // Words that are about nobody we know, and the photographs that have none: probably they belong together.
-  const lost = [...(nameless ? [first] : []), ...headed.filter((part) => !part.photos.length)];
-  const silent = photos.filter((one) => !parts.some((part) => part.photos.includes(one) && speaks(part.text)));
+  // Other words there: a heading of a few words is only told. A sentence may be asking to wait, so it is asked.
+  const above = !alone && !speaks(first.text) ? loose(first.text) : '';
+  const heading = above.split(' ').length <= 6 && !NOT_A_HEADING.test(above);
+  // Words that are about none of those that have come, and the ones that have none: probably they belong together.
+  const strange = (part) => !part.photos.length || (silent.length > 0 && !part.photos.some((one) => photos.includes(one)));
+  const lost = [...(nameless ? [first] : []), ...headed.filter(strange)];
+  // If those ask to wait, everybody waits: it cannot be known for whom it was meant.
+  const waits = (line) => careful(line) && !line.trim().startsWith('#');
+  const asides = [...(above && !heading ? [above] : []), ...lost.flatMap((part) => lines(part.text).filter(waits))];
+  const ask = (doubt, guess = '') => ({ doubt, guess: [...shared, guess].join('\n\n').trim(), asides, notes: [] });
   const said = ({ written }) =>
     written
-      ? `ci sono delle righe per «${written}», ma con questo nome non è arrivata nessuna foto`
+      ? `ci sono delle righe per «${written}», ma in questo caricamento non c'è una foto con questo nome`
       : `sono arrivate ${photos.length} foto insieme e il testo non dice di quale parla: scrivi sopra le righe di ognuna il nome del suo file`;
   // Words before any name: the first name was forgotten, or all of them stand under the words and each photograph would
   // get those of the next one. Nobody can tell for sure, so they all wait, with what is more likely ready.
-  if (nameless && headed.length) {
-    const under = !describes(headed.at(-1).text);
+  const captions = !alone && headed.some((part) => part.under) && !headed.some((part) => part.over);
+  if (headed.length && (nameless || captions)) {
+    const under = captions || !describes(headed.at(-1).text);
     const before = parts[parts.findIndex((part) => part.photos.includes(photo)) - 1];
     const likely = under ? before?.text : own || (silent.length === 1 ? first.text : '');
     const doubt = under
@@ -307,20 +423,17 @@ export function partFor(text, photo, photos, { named = false } = {}) {
     return ask(doubt, likely);
   }
   if (lost.length && silent.includes(photo)) {
-    return ask(said(lost[0]), lost.length === 1 && silent.length === 1 ? lost[0].text : '');
+    return ask(said(lost[0]), [own, lost.length === 1 && silent.length === 1 ? lost[0].text : ''].join('\n\n'));
   }
   // The same for one that is alone and whose words have no name: that name may be a mistake, or a piece of its text.
   if (alone && first.text && lost.length) return ask(said(lost[0]), own);
 
-  const aside =
-    !alone && first.text && !speaks(first.text)
-      ? [`non ho usato quello che c'è sopra il primo nome: «${short(first.text.replace(/\s+/g, ' '))}»`]
-      : [];
   // What is about no photograph is said once, beside the first of them.
-  return {
-    texts: [...shared, ...(own ? [own] : [])],
-    notes: photo === photos[0] ? [...aside, ...(silent.length ? [] : lost.map(said))] : [],
-  };
+  const told = [
+    ...(above && heading ? [`non ho usato quello che c'è sopra il primo nome: «${short(above)}»`] : []),
+    ...(silent.length ? [] : lost.map(said)),
+  ];
+  return { texts: [...shared, ...(own ? [own] : [])], own, asides, notes: photo === photos[0] ? told : [] };
 }
 
 const YES = /^(si|yes|true|vero|x|1)$/;
@@ -378,21 +491,32 @@ function page(fields, strays) {
  *   hints   what was written earlier, or seems to be meant. It is only made ready in the page, and only when the last
  *           words are not a whole page: one is whole when it names title and description.
  *   before  the names of the fields written earlier: none of them may be left out without saying so.
- * Returns { info, problems, notes, raw, lines }: with problems the photograph waits, notes do not stop it, lines is the
- * page to confirm.
+ *   asides  words that stood around the lines, and may be asking to wait.
+ * Returns { info, problems, asked, notes, raw, lines }: with problems the photograph waits (asked: those that come from
+ * the asides), notes do not stop it, lines is the page to confirm.
  */
-export function readInfo(texts, { knownTags = [], hints = {}, before = [] } = {}) {
+export function readInfo(texts, { knownTags = [], hints = {}, before = [], asides = [] } = {}) {
   const read = [texts].flat().map(readFields);
   const raw = Object.assign({}, ...read.map((one) => one.raw));
-  const strays = read.flatMap((one) => one.strays);
-  const guesses = Object.assign({}, ...read.map((one) => one.guesses));
+  const around = asides.map((line) => ({
+    line,
+    why: careful(line) ? maybeHidden(line) : `non capisco la frase «${short(line)}»: se è un appunto comincia la riga con #`,
+    guessed: [],
+  }));
+  const strays = [...around, ...read.flatMap((one) => one.strays)];
+  const guesses = Object.assign({}, ...read.map((one) => one.guesses), asides.some(careful) && { hidden: '' });
+  const longer = Object.assign({}, ...read.map((one) => one.longer));
   const notes = read.flatMap((one) => one.slips).map(({ written, meant }) => `ho letto «${written}» come «${meant}»`);
 
   const whole = 'title' in raw && 'alt' in raw;
-  const known = { ...(whole ? {} : hints), ...('hidden' in raw && { hidden: '' }), ...guesses, ...filled(raw) };
+  const known = { ...(whole ? {} : hints), ...('hidden' in raw && { hidden: '' }), ...guesses, ...filled(raw), ...longer };
+  // Whatever is not a yes or a no is asked again, not shown as an answer.
+  for (const field of ['hidden', 'featured']) {
+    if (known[field] && ![YES, NO].some((answer) => answer.test(normalize(known[field])))) known[field] = '';
+  }
   const lines = page(
     known,
-    strays.filter(({ guessed }) => guessed.every((field) => raw[field])),
+    strays.filter(({ guessed, placed }) => !placed && guessed.every((field) => raw[field])),
   );
   const reasons = [...new Set(strays.map(({ why }) => why))];
   const problems = reasons.length > 4 ? [...reasons.slice(0, 3), `e altre ${reasons.length - 3} righe che non capisco`] : reasons;
@@ -444,12 +568,15 @@ export function readInfo(texts, { knownTags = [], hints = {}, before = [] } = {}
   }
   if (raw.film_simulation) info.film_simulation = raw.film_simulation;
   if (raw.replaces) info.replaces = slugify(raw.replaces.replace(/^.*#foto=/, '')); // a title, or the address of the page
-  return { info, problems, notes, raw, lines };
+  return { info, problems, asked: around.map(({ why }) => why), notes, raw, lines };
 }
 
+/** True for the title that GitHub gives to a commit by itself. */
+const byItself = (subject) => /^(add files via upload|(create|update|delete|rename|merge|upload)\b)/i.test(subject.trim());
 /** The title of a commit, when a person wrote it: probably the title of the photograph, but only probably. */
 export function titleFrom(subject) {
   const own = subject.trim();
-  const byItself = /^(add files via upload|(create|update|delete|rename|merge|upload)\b)/i.test(own);
-  return byItself || labelOf(own) || new RegExp(`${ENDING}$`, 'i').test(own) ? '' : unquote(own);
+  return byItself(own) || careful(own) || labelOf(own) || new RegExp(`${ENDING}$`, 'i').test(own) ? '' : unquote(own);
 }
+/** The title of a commit when it may be asking to wait. */
+export const asideFrom = (subject) => (!byItself(subject) && !isField(subject) && careful(subject) ? [subject.trim()] : []);

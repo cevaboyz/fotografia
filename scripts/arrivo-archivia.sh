@@ -7,6 +7,8 @@ set -euo pipefail
 
 out=$(cd "$2" && pwd)
 cd "$1"
+# What has not been sent stays where it is.
+if [ -f "$out/spedizione" ] && [ "$(cat "$out/spedizione")" != ok ]; then exit 0; fi
 remote=${ARRIVO_URL:-https://github.com/${GITHUB_REPOSITORY:-}.git}
 
 # The token is read by git when it needs it: it is never on a command line, nor in a file.

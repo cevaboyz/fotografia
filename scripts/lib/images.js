@@ -42,12 +42,44 @@ export function mediaHash(source, images) {
 }
 
 /**
+ * The files that are online already, for when the cache is empty: GitHub throws it away after a week without builds, and
+ * encoding the whole gallery again takes some twenty seconds per photo. Their names carry the hash of the source and of
+ * the settings, so the file with the right name is the right file.
+ * Returns a function that gives the content of one of them, or null.
+ */
+export function publishedAt(baseUrl) {
+  let reachable = true;
+  const files = async ({ src, width, height, format }) => {
+    if (!reachable) return null;
+    let buffer;
+    try {
+      const response = await fetch(new URL(src, baseUrl), { signal: AbortSignal.timeout(20000) });
+      if (!response.ok) return null;
+      buffer = Buffer.from(await response.arrayBuffer());
+    } catch {
+      reachable = false; // one wait is enough
+      return null;
+    }
+    // sharp calls AVIF by the name of its container.
+    const found = await sharp(buffer)
+      .metadata()
+      .catch(() => ({}));
+    if (found.format !== (format === 'avif' ? 'heif' : format) || found.width !== width || found.height !== height) return null;
+    files.count += 1;
+    return buffer;
+  };
+  files.count = 0;
+  return files;
+}
+
+/**
  * Generates every derivative of one photo into `outDir/<id>/`.
  * File names carry a hash of the source bytes and encoder settings: a replaced or
  * re-encoded photo gets new URLs, so browser and CDN caches can never serve a stale one.
- * `cacheDir` keeps finished files between runs (CI restores it) because AVIF encoding is slow.
+ * `cacheDir` keeps finished files between runs (CI restores it) because AVIF encoding is slow; what is not there is
+ * looked for in the gallery that is online (`published`, see above).
  */
-export async function buildDerivatives(photo, config, outDir, cacheDir) {
+export async function buildDerivatives(photo, config, outDir, cacheDir, published = async () => null) {
   const source = await readFile(photo.filePath);
   const { images } = config;
   const hash = mediaHash(source, images);
@@ -61,12 +93,13 @@ export async function buildDerivatives(photo, config, outDir, cacheDir) {
     const size = scaledSize(photo.width, photo.height, edge);
     for (const format of ['avif', 'webp']) {
       const name = `${photo.id}-${edge}.${hash}.${format}`;
+      const src = `media/${photo.id}/${name}`;
       const cached = path.join(cacheDir, name);
       if (!(await exists(cached))) {
         // rotate() applies the EXIF orientation; sharp drops all metadata on output by default,
         // which is exactly what a public gallery wants (no GPS, no serial numbers).
         const pipeline = sharp(source).rotate().resize({ width: size.width, height: size.height, fit: 'fill' });
-        const buffer = await encoder(pipeline, format, images).toBuffer();
+        const buffer = (await published({ src, format, ...size })) ?? (await encoder(pipeline, format, images).toBuffer());
         // Write then rename: an interrupted build must never leave a truncated file under the final name.
         const partial = `${cached}.${process.pid}.tmp`;
         await writeFile(partial, buffer);
@@ -74,7 +107,7 @@ export async function buildDerivatives(photo, config, outDir, cacheDir) {
       }
       await copyFile(cached, path.join(photoDir, name));
       bytes += (await readFile(cached)).length;
-      sources[format].push({ w: size.width, h: size.height, src: `media/${photo.id}/${name}` });
+      sources[format].push({ w: size.width, h: size.height, src });
     }
   }
 

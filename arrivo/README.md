@@ -22,7 +22,8 @@ resta in questo repository, che è privato.
 Di solito in una decina di minuti la foto è online, e GitHub ti manda un avviso con il link e i testi pubblicati.
 
 Ogni riga comincia con la sua voce e i due punti; solo la descrizione può continuare nelle righe sotto. Quello che scrivi
-diventa pubblico: se vuoi lasciarti un appunto comincia la riga con **#**, e resta qui.
+diventa pubblico: se vuoi lasciarti un appunto comincia la riga con **#**, e resta qui. La casella piccola sopra il
+riquadro lasciala com'è.
 
 - **titolo** e **descrizione** sono obbligatori. La descrizione è una frase che dice cosa si vede, per chi non può
   vedere la foto.
@@ -52,11 +53,11 @@ descrizione: Due cavalli in controluce brucano sulla linea dell'orizzonte
 
 ## Se manca qualcosa
 
-Se manca una voce, o c'è una riga che non si capisce, la foto aspetta: non viene pubblicato nulla a caso. Le altre vanno
-avanti e la galleria resta com'era. Ricevi una segnalazione (le trovi tutte in [Issues](../../issues)) che dice cosa non
-va, con il link **Completa qui**: apre una pagina con le righe già pronte. Correggile, togli quello che non vuoi
-pubblicare e conferma: vale solo l'ultima cosa che hai scritto, per intero. Quando la foto è online la segnalazione si
-chiude da sola.
+Se manca il titolo o la descrizione, o c'è una riga che non si capisce, la foto aspetta: non viene pubblicato nulla a
+caso. Le altre vanno avanti e la galleria resta com'era. Ricevi una segnalazione (le trovi tutte in
+[Issues](../../issues)) che dice cosa non va, con il link **Completa qui** (o **Correggi qui**, se la pagina c'è già):
+apre una pagina con le righe già pronte. Correggile, togli quello che non vuoi pubblicare e conferma: vale solo l'ultima
+cosa che hai scritto, per intero. Quando la foto è online la segnalazione si chiude da sola.
 
 Se nella pagina [Actions](../../actions) vedi un'esecuzione «Cancelled», non si è perso nulla: delle sue foto si occupa
 quella dopo.

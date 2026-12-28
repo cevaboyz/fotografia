@@ -138,9 +138,13 @@ Serve a caricare le foto dal sito di GitHub, senza terminale: vedi [AGGIUNGERE-F
 3. Apri il README **del repository privato**, non la copia che c'è qui (i suoi link funzionano solo da là), e segui
    «Una volta sola»: crea la chiave, la mette al suo posto e la prova.
 
-Le regole stanno tutte qui, negli script `scripts/arrivo*`: quello privato ha solo il workflow che li chiama, e usa
-sempre la versione di `main`. Il workflow invece è una copia: quando qui cambia
-[arrivo/pubblica.yml](../arrivo/pubblica.yml) (Dependabot ne aggiorna le Action), ricopialo nel repository privato.
+Le regole stanno tutte qui: il workflow del repository privato chiama [arrivo.yml](../.github/workflows/arrivo.yml), sempre
+nella versione di `main`. Quando qui cambia qualcosa non c'è nulla da ricopiare, tranne le istruzioni se sono cambiate.
+
+Quanto consuma: nei repository privati le Actions sono a consumo. Il piano gratuito comprende 12 dollari al mese, che al
+prezzo di dicembre 2026 (0,006 dollari al minuto) sono 2.000 minuti; un caricamento ne usa all'incirca una decina, quasi
+tutti per aspettare che la foto sia online. Finita la quota, se l'account non ha un metodo di pagamento le Actions si
+fermano e non viene addebitato nulla: [i dettagli](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
 
 ## Facoltativo: un dominio tuo per le immagini
 

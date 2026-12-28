@@ -16,13 +16,16 @@ import { isDeepStrictEqual, parseArgs, promisify } from 'node:util';
 import YAML from 'yaml';
 import { loadConfig, ROOT } from './lib/config.js';
 import { mediaHash } from './lib/images.js';
-import { isField, partFor, readFields, readInfo, speaks, titleFrom } from './lib/info.js';
+import { asideFrom, careful, isField, loose, namedIn, partFor, readFields, readInfo, speaks, titleFrom } from './lib/info.js';
 import { loadPhotos } from './lib/photos.js';
 import { prepareImage, sidecarText } from './lib/prepare.js';
 import { slugify } from './lib/slug.js';
 
 export const DONE = 'pubblicate';
+const FILED = 'Pubblicate: '; // how the commit of arrivo-archivia.sh begins
 const PHOTO = /\.(jpe?g|png|tiff?|webp)$/i;
+const RAW = /\.(raf|dng|cr[23]|nef|arw)$/i;
+const HEIC = /\.hei[cf]$/i;
 const NOT_WAITING = /^(pubblicate\/|README\.md$|LICEN[SC]E(\.\w+)?$)|(^|\/)\./;
 const run = promisify(execFile);
 const exists = (file) =>
@@ -31,13 +34,31 @@ const exists = (file) =>
     () => false,
   );
 const fileName = (file) => path.posix.basename(file);
+const fold = (file) => file.normalize('NFC').toLowerCase();
 /** The same path but for the ending: "viaggio/DSCF1.JPG" and "viaggio/dscf1.txt". */
-const stem = (file) =>
-  file
-    .replace(/\.[^./]+$/, '')
-    .normalize('NFC')
-    .toLowerCase();
-const isWaitingPhoto = (file) => PHOTO.test(file) && !NOT_WAITING.test(file);
+const stem = (file) => fold(file).replace(/\.[^./]+$/, '');
+const isText = (file) => /\.txt$/i.test(file) && !NOT_WAITING.test(file);
+const isPhoto = (file) => PHOTO.test(file) && !NOT_WAITING.test(file);
+/** A photograph that has arrived, also in a format that cannot be read here. */
+const isPicture = (file) => [PHOTO, RAW, HEIC].some((kind) => kind.test(file)) && !NOT_WAITING.test(file);
+/** A text file is about a photograph when it has its name: "DSCF1.jpg.txt", which our own pages use, or "DSCF1.txt". */
+const isAbout = (text, photo) => stem(text) === fold(photo) || stem(text) === stem(photo);
+
+/**
+ * Adds to each commit the photographs that waited right after it: a text without names is about the only one there was
+ * when it was written, however many there are now. commits: from the newest.
+ */
+export function withWaiting(commits) {
+  const waiting = new Set();
+  for (const commit of [...commits].reverse()) {
+    for (const [file, how] of commit.touched) {
+      if (how === 'D') waiting.delete(file);
+      else if (isPicture(file)) waiting.add(file);
+    }
+    commit.waiting = [...waiting];
+  }
+  return commits;
+}
 
 /** The private repository: the files that wait, as { file: blob }, and its commits from the newest. */
 async function look(inbox) {
@@ -60,7 +81,7 @@ async function look(inbox) {
       for (let i = 0; i + 1 < changes.length; i += 2) touched.set(changes[i + 1], changes[i]);
       return { sha, message, touched };
     });
-  return { files, commits };
+  return { files, commits: withWaiting(commits) };
 }
 
 /** A text file. sure: false when it was not saved in UTF-8, so that its accents may have been read wrong. */
@@ -73,56 +94,93 @@ function decode(bytes) {
   }
 }
 
+/** The text file of a photograph: { note } when it is surely about it, { unsure } when it may be about another one. */
+function noteOf(photo, { commits, photos, texts }) {
+  const age = (text) => commits.findIndex(({ touched }) => touched.has(text)); // how many commits ago it was saved
+  const isTwin = (file) => file !== photo && isPhoto(file) && stem(file) === stem(photo);
+  // "DSCF1.txt" does not say which one, if there is also a DSCF1.png, or there was when it was written.
+  const sure = (text) =>
+    stem(text) === fold(photo) ||
+    !(photos.some(isTwin) || commits.slice(0, age(text) + 1).some(({ touched }) => [...touched.keys()].some(isTwin)));
+  const near = texts.filter((text) => isAbout(text, photo)).sort((x, y) => age(x) - age(y));
+  const note = near.find(sure);
+  return { near, note, unsure: note ? undefined : near[0] };
+}
+
 /**
- * What was written about a photograph since its file is there. The last time counts, whole: what was written before is
- * only kept to have it ready if something is missing. Returns
- *   texts    the last words about it (see readInfo)
+ * What was written about a photograph since its file is there. What was written together is read together: the text
+ * file, the message of the commit that saved it or that brought the photograph, its title, the words above the names.
+ * The last time counts, whole: what was written before is only kept to have it ready if something is missing.
+ *   commits   from the newest: { sha, message, touched: Map of file to A, M or D, waiting }
+ *   photos, texts   the paths of what waits; read: gives the content of a text, { text, sure }
+ * Returns
+ *   texts    the last words about it, and asides: the words around them that may be asking to wait (see readInfo)
  *   doubt    why nobody can tell what they say of it, if that is so
  *   before   the names of the fields written earlier
  *   hints    everything it was ever said to be, or seems to be meant: to be shown, never to be used
- *   note     the text file beside it, if it is about it
+ *   note     its text file, if there is one; near: all those that may be about it
+ *   page     where the person can write what is missing: { path, exists }
  *   heard    the commits whose message says something about it
  *   sha      the last commit that has to do with it: the one to answer to
  */
-async function writtenAbout(photo, { inbox, commits, photos, texts }) {
+export async function writtenAbout(photo, { commits, photos, texts, read }) {
   // An older photograph with the same name has been filed away with its own words: they are not about this one.
   const birth = commits.findIndex(({ touched }) => touched.get(photo) === 'A');
   const since = commits.slice(0, birth < 0 ? commits.length : birth + 1).reverse();
-  const told = []; // from the oldest: { sha, mine, texts, doubt, guess, title, notes }
+  const { near, note, unsure } = noteOf(photo, { commits, photos, texts });
+  const beside = note ?? unsure;
+  const saved = beside && commits.find(({ touched }) => touched.has(beside));
+  const told = []; // from the oldest: { sha, mine, title, texts, asides, notes } or, for the texts, { doubt, guess }
 
-  for (const { sha, message, touched } of since) {
+  for (const commit of since) {
+    const { sha, message, touched, waiting } = commit;
     const [subject, ...body] = message.split('\n');
     const text = isField(subject) ? message : body.join('\n');
-    const came = [...touched].filter(([file, how]) => how !== 'D' && isWaitingPhoto(file)).map(([file]) => file);
-    // The same file sent again only to write what was missing changes nothing: all that is left of it is the message.
-    const again = !touched.size && photos.length === 1;
-    if (touched.has(photo) || again) {
-      const all = again ? [photo] : came;
-      told.push({ sha, mine: true, title: all.length === 1 ? titleFrom(subject) : '', ...partFor(text, photo, all) });
-    } else {
-      told.push({ sha, ...partFor(text, photo, [...new Set([...came, ...photos])], { named: true }) });
-    }
+    const files = [...touched].filter(([, how]) => how !== 'D').map(([file]) => file);
+    // One that cannot be read (a RAW beside its JPEG) needs no words, unless it came alone.
+    const brought = files.some(isPhoto) ? files.filter(isPhoto) : files.filter(isPicture);
+    const served = waiting.filter((one) => files.some((file) => isText(file) && isAbout(file, one)));
+    // The same files sent again only to correct their lines change nothing: all that is left of them is the message.
+    const named = touched.size ? [] : namedIn(text, waiting);
+    const again = touched.size || named.length || waiting.length > 1 ? named : waiting;
+    const its = [...new Set([...brought, ...served, ...again])];
+    const mine = its.includes(photo);
+    const part = partFor(text, photo, its, { others: waiting.filter((one) => !its.includes(one)), served });
+    const title = mine && its.length === 1 ? titleFrom(subject) : '';
+    const moment = { sha, mine, title, ...part, asides: [...(mine ? asideFrom(subject) : []), ...part.asides] };
+    if (commit === saved) await addNote(moment);
+    told.push(moment);
   }
-
-  let note = texts.find((file) => stem(file) === stem(photo));
-  let page; // what the note says; the message of its commit is another matter
-  if (note) {
-    const { text, sure } = decode(await readFile(path.join(inbox, note)));
-    const saved = commits.find(({ touched }) => touched.has(note));
-    const at = since.indexOf(saved);
-    // A text older than the photograph may be left over from another one with the same name: with other words beside the
-    // photograph it is not about it, without them it is asked.
-    if (at < 0 && told.some((one) => one.doubt || one.texts?.some(speaks))) note = undefined;
+  // A text older than the photograph may be left over from another one with the same name: with other words beside the
+  // photograph it is not about it, without them it is asked.
+  let used = note;
+  if (saved && !since.includes(saved)) {
+    if (told.some((one) => one.doubt || one.texts.some(speaks))) used = undefined;
     else {
-      const old = at < 0 && `il testo «${fileName(note)}» era già qui prima della foto: conferma che parla di questa`;
-      const doubt =
-        old || `il testo «${fileName(note)}» non è salvato in UTF-8, e le lettere accentate potrebbero essere sbagliate: controllale`;
-      page = { sha: saved?.sha, mine: true, notes: [], ...(sure && !old ? { texts: [text] } : { doubt, guess: text }) };
-      told.splice(at + 1, 0, page);
+      const doubt = `il testo «${fileName(beside)}» era già qui prima della foto: conferma che parla di questa`;
+      told.unshift({ sha: saved.sha, mine: false, title: '', doubt, guess: (await read(beside)).text, asides: [], notes: [] });
     }
   }
 
-  const last = told.findLast((one) => one.doubt || one.texts.some(speaks));
+  /** Adds the text file to what was written in the message of its commit. */
+  async function addNote(moment) {
+    const { text, sure } = await read(beside);
+    const own = moment.own ?? '';
+    if (own && speaks(own)) moment.texts = [...moment.texts.slice(0, -1), `${own}\n\n${text}`];
+    else if (!moment.doubt) {
+      moment.texts = [...moment.texts.slice(0, own ? -1 : undefined), text];
+      const words = loose(own);
+      if (careful(words)) moment.asides.push(words);
+      else if (words) moment.notes.push(`non ho usato quello che hai scritto nel riquadro: «${words}»`);
+    }
+    const why = unsure
+      ? `il testo «${fileName(unsure)}» può parlare di più di una foto con questo nome: conferma quali righe sono di «${fileName(photo)}»`
+      : `il testo «${fileName(note)}» non è salvato in UTF-8, e le lettere accentate potrebbero essere sbagliate: controllale`;
+    if (moment.doubt) moment.guess = [moment.guess, text].filter(Boolean).join('\n\n');
+    else if (unsure || !sure) Object.assign(moment, { doubt: why, guess: moment.texts.join('\n\n'), texts: undefined });
+  }
+
+  const last = told.findLast((one) => one.doubt || one.asides.length || one.texts.some(speaks));
   const filled = (fields) => Object.fromEntries(Object.entries(fields).filter(([, value]) => value));
   const hints = {};
   const before = new Set();
@@ -136,15 +194,20 @@ async function writtenAbout(photo, { inbox, commits, photos, texts }) {
   // The title of a commit is probably the title of the photograph, unless this one takes the place of another.
   const title = told.findLast((one) => one.title)?.title;
   if (title && !hints.replaces) hints.title ??= title;
+  const page = used ?? texts.find((text) => fold(text) === fold(`${photo}.txt`)) ?? `${photo}.txt`;
   return {
-    note,
     texts: last?.texts ?? [],
+    // Words that are the title of the photograph ask for nothing.
+    asides: (last?.asides ?? []).filter((words) => !hints.title || slugify(words) !== slugify(hints.title)),
     doubt: last?.doubt,
     before: [...before],
     hints,
     notes: last?.notes ?? [],
-    heard: told.filter((one) => one !== page && (one.mine || one.texts?.length)).map(({ sha }) => sha),
-    sha: told.findLast((one) => one.mine || one.texts?.length)?.sha ?? '',
+    note: used,
+    near,
+    page: { path: page, exists: texts.includes(page) },
+    heard: told.filter((one) => one.mine || one.doubt || one.texts.length).map(({ sha }) => sha),
+    sha: told.findLast((one) => one.mine || one.doubt || one.texts.length)?.sha ?? '',
   };
 }
 
@@ -181,34 +244,46 @@ async function main() {
   const knownTags = [...new Set(before.photos.flatMap((photo) => photo.tags))].sort();
   const titles = new Map(before.photos.map((photo) => [photo.id, photo.title.it]));
 
+  /** The photographs that "sostituisce:" can mean: by the title they have now, or by their address, born from the first one. */
+  const called = (written) => {
+    const [, address] = /#foto=([^&\s]+)/.exec(written) ?? [];
+    if (address) return titles.has(address) ? [address] : [];
+    const name = slugify(written);
+    return [...titles].filter(([id, title]) => (name ? [id, slugify(title)].includes(name) : title === written)).map(([id]) => id);
+  };
+  /** How to call one of them so that it can only be that one. */
+  const callIt = (id) => `sostituisce: ${called(id).length === 1 ? id : `#foto=${id}`}`;
+
   const { files, commits } = await look(inbox);
-  const photos = [...files.keys()].filter(isWaitingPhoto).sort();
-  const texts = [...files.keys()].filter((file) => /\.txt$/i.test(file));
+  const photos = [...files.keys()].filter(isPicture).sort();
+  const texts = [...files.keys()].filter(isText);
   const others = [...files.keys()].filter((file) => !photos.includes(file) && !texts.includes(file));
+  const read = async (file) => decode(await readFile(path.join(inbox, file)));
   const ready = [];
   const stopped = [];
   const taken = new Set();
-  const used = new Set(); // the text files that are about a photograph
   const heard = new Set(); // the commits whose message is about a photograph
 
   /** Prepares one photograph: { reasons, ... } when it waits, { id, ... } when it goes on. */
   async function prepare(photo) {
-    const about = await writtenAbout(photo, { inbox, commits, photos, texts });
-    if (about.note) used.add(about.note);
+    const about = await writtenAbout(photo, { commits, photos, texts, read });
     for (const sha of about.heard) heard.add(sha);
-    const { info, problems, notes, raw, lines } = readInfo(about.texts, { knownTags, ...about });
-    const base = { sha: about.sha, note: about.note };
+    const { info, problems, asked, notes, raw, lines } = readInfo(about.texts, { knownTags, ...about });
+    const base = { sha: about.sha, note: about.note, near: about.near, page: about.page };
     const wait = (reasons) => ({ ...base, reasons, template: lines });
-    let { replaces } = info;
-    if (about.doubt) return { ...wait([about.doubt]), confirm: true };
+    const unreadable = (reason) => ({ ...wait([reason]), broken: true });
+    if (RAW.test(photo)) return unreadable('è un RAW');
+    if (HEIC.test(photo)) return unreadable("è un HEIC, il formato delle foto dell'iPhone, che la galleria non sa leggere");
+    if (about.doubt) return { ...wait([about.doubt, ...asked]), confirm: true };
 
-    if (replaces && !titles.has(replaces)) {
-      // Called by its title as it is now: the address was born from the first one, and does not follow it.
-      const same = [...titles].filter(([, title]) => slugify(title) === replaces).map(([one]) => one);
-      if (same.length === 1) [replaces] = same;
-      else if (same.length)
-        problems.push(`ci sono ${same.length} foto con il titolo «${raw.replaces}»: scrivi quella giusta così, ${same.join(' oppure ')}`);
-      else
+    let replaces;
+    if (raw.replaces) {
+      const found = called(raw.replaces);
+      if (found.length === 1) [replaces] = found;
+      else if (found.length) {
+        const choice = found.map((id) => `«sostituisce: #foto=${id}» per «${titles.get(id)}»`).join(', ');
+        problems.push(`«${raw.replaces}» può essere più di una foto. Scrivi ${choice}`);
+      } else
         problems.push(
           `non trovo nella galleria la foto da sostituire, «${raw.replaces}»: scrivi il suo titolo com'è adesso sul sito, o il suo indirizzo; se è una foto nuova togli la riga`,
         );
@@ -222,7 +297,7 @@ async function main() {
     try {
       made = await prepareImage(await readFile(path.join(inbox, photo)), config.images);
     } catch (error) {
-      return { ...base, reasons: [`non riesco ad aprire l'immagine (${error.message.split('\n')[0]})`], template: '', broken: true };
+      return unreadable(`non riesco ad aprire l'immagine (${error.message.split('\n')[0]})`);
     }
 
     const jpg = path.join(photosDir, `${id}.jpg`);
@@ -254,10 +329,15 @@ async function main() {
     // Sent, but not filed away yet because something went wrong after that: it only needs to be filed.
     const already = sameImage && isDeepStrictEqual(YAML.parse(old.yml), YAML.parse(sidecar));
     if (old && !already && !replaces) {
+      const its = titles.get(id);
+      const same =
+        slugify(its) === id
+          ? `ha lo stesso titolo di «${its}», che è già nella galleria: cambialo`
+          : `nella galleria c'è già «${its}», che all'inizio aveva questo titolo e ne tiene l'indirizzo: scegline un altro (dopo lo puoi correggere)`;
       return wait([
         sameImage
-          ? `è già nella galleria, con altri testi: se vanno bene quelli cancella questa foto da qui, se vuoi cambiarli con questi aggiungi la riga «sostituisce: ${id}»`
-          : `ha lo stesso titolo di «${titles.get(id)}», che è già nella galleria: cambialo oppure, se questa deve prendere il suo posto, aggiungi la riga «sostituisce: ${id}»`,
+          ? `è già nella galleria, con altri testi: se vanno bene quelli cancella questa foto da qui, se vuoi cambiarli con questi aggiungi la riga «${callIt(id)}»`
+          : `${same} oppure, se questa deve prendere il suo posto, aggiungi la riga «${callIt(id)}»`,
       ]);
     }
 
@@ -303,22 +383,23 @@ async function main() {
 
   // What cannot be a photograph is named too: silence would leave the person waiting.
   for (const file of others) {
-    const what = /\.(raf|dng|cr[23]|nef|arw)$/i.test(file)
-      ? 'è un RAW'
-      : /\.hei[cf]$/i.test(file)
-        ? "è un HEIC, il formato delle foto dell'iPhone, che la galleria non sa leggere"
-        : 'non è una foto che so leggere';
-    stopped.push({ photo: file, name: fileName(file), sha: '', reasons: [what], template: '' });
+    stopped.push({ photo: file, name: fileName(file), sha: '', reasons: ['non è una foto che so leggere'], template: '' });
   }
+  // While a photograph waits, no text with its name is left over. Once it goes, only its own goes with it.
+  const used = new Set([...ready.map(({ note }) => note), ...stopped.flatMap(({ near }) => near ?? [])]);
   const orphans = texts.filter((file) => !used.has(file));
-  // Lines written in the last upload that do not say which photograph they are about: they have not been used.
-  const [last] = commits;
-  const unheard = last && !heard.has(last.sha) && speaks(last.message.replace(/^.*\n?/, '')) ? { sha: last.sha } : undefined;
+  // Lines that came with no photograph, and do not say which one they are about: they have not been used.
+  const filed = commits.findIndex(({ message }) => message.startsWith(FILED));
+  const unheard = commits
+    .slice(0, filed < 0 ? undefined : filed)
+    .filter(({ touched }) => [...touched.keys()].every((file) => NOT_WAITING.test(file)))
+    .filter(({ sha, message }) => !heard.has(sha) && speaks(message.replace(/^.*\n?/, '')))
+    .map(({ sha }) => sha);
 
   const fresh = ready.filter((item) => !item.already);
   await writeFile(
     path.join(out, 'arrivo.json'),
-    JSON.stringify({ head: last?.sha, site: config.site, ready, stopped, orphans, unheard }, null, 2),
+    JSON.stringify({ head: commits[0]?.sha, site: config.site, ready, stopped, orphans, unheard }, null, 2),
   );
   // Plain files for the shell steps. Ids are made of letters, numbers and hyphens: nothing to quote.
   await writeFile(path.join(out, 'files'), fresh.flatMap(({ id }) => [`photos/${id}.jpg\n`, `photos/${id}.yml\n`]).join(''));

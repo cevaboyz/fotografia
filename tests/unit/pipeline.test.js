@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, cp, writeFile } from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { before, after, test } from 'node:test';
@@ -10,6 +11,7 @@ import sharp from 'sharp';
 import YAML from 'yaml';
 import { loadConfig, ROOT } from '../../scripts/lib/config.js';
 import { readEmbedded } from '../../scripts/lib/exif.js';
+import { buildDerivatives, publishedAt } from '../../scripts/lib/images.js';
 import { jpegExtras } from '../../scripts/lib/jpeg.js';
 import { loadPhotos } from '../../scripts/lib/photos.js';
 import { makeFixtures } from '../../scripts/make-fixtures.js';
@@ -239,4 +241,47 @@ test('a build with invalid photos fails and says why', async () => {
     run('node', ['scripts/build.js', '--photos', fixtures.originals, '--out', path.join(tmp, 'never')], { cwd: ROOT }),
     /build interrotta/,
   );
+});
+
+test('with an empty cache, what is online already is not encoded again', async () => {
+  const { photos } = await loadPhotos(fixtures.photos, config);
+  const [photo] = photos;
+  const small = { ...config, images: { ...config.images, longEdges: [480] } };
+  const build = (name, published) => buildDerivatives(photo, small, path.join(tmp, name), path.join(tmp, `${name}-cache`), published);
+  const { sources } = await build('first');
+  const [avif, webp] = [sources.avif[0], sources.webp[0]];
+
+  // A gallery that has the AVIF, recognisable because it was made in another way, and something else in place of the WebP.
+  const online = await sharp(photo.filePath).resize(avif.w, avif.h, { fit: 'fill' }).avif({ quality: 10 }).toBuffer();
+  let answer = { [`/foto/${avif.src}`]: online, [`/foto/${webp.src}`]: Buffer.from('<h1>Benvenuto</h1>') };
+  const asked = [];
+  const server = http.createServer((request, response) => {
+    asked.push(request.url);
+    response.statusCode = answer[request.url] ? 200 : 404;
+    response.end(answer[request.url]);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}/foto/`;
+  const made = (name, { src }) => readFile(path.join(tmp, name, src.replace('media/', '')));
+
+  const second = publishedAt(base);
+  await build('second', second);
+  assert.deepEqual(await made('second', avif), online);
+  assert.deepEqual(await made('second', webp), await made('first', webp));
+  assert.equal(second.count, 1);
+  // With the files in the cache nothing is asked.
+  asked.length = 0;
+  await build('second', publishedAt(base));
+  assert.deepEqual(asked, []);
+  // An image of another size is not the right one; a photo that is not online is encoded.
+  answer = { [`/foto/${avif.src}`]: await sharp(online).resize(100).avif().toBuffer() };
+  await build('third', publishedAt(base));
+  assert.deepEqual(await made('third', avif), await made('first', avif));
+  // A gallery that does not answer is asked once.
+  await new Promise((resolve) => server.close(resolve));
+  server.closeAllConnections();
+  const away = publishedAt(base);
+  await build('fourth', away);
+  assert.deepEqual(await made('fourth', avif), await made('first', avif));
+  assert.equal(await away({ src: avif.src, format: 'avif', width: avif.w, height: avif.h }), null);
 });

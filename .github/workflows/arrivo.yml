@@ -1,0 +1,148 @@
+name: Arrivo
+
+# What the private repository of the arriving photographs does with them. It is called from there (arrivo/pubblica.yml is
+# the file that calls it) and never runs here: context, token and secrets are those of the private repository.
+on:
+  workflow_call:
+    secrets:
+      CHIAVE_GALLERIA:
+        description: Deploy key that can write in this repository; without it the photographs wait, and that is said
+        required: false
+
+permissions: {}
+
+env:
+  GALLERIA: cevaboyz/fotografia
+
+jobs:
+  # Reads the photographs, with code that comes from packages. So it holds no key, and a token that can only read.
+  prepara:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      nuove: ${{ steps.prepara.outputs.nuove }}
+      pronte: ${{ steps.prepara.outputs.pronte }}
+      tentativo: ${{ github.run_attempt }}
+    steps:
+      # The originals hold positions and serial numbers: if anybody can see them, better to stop and say so.
+      - name: Controlla che questo repository sia privato
+        if: ${{ !github.event.repository.private }}
+        run: |
+          echo "::error title=Repository pubblico::Chiunque può vedere gli originali: rendilo privato da Settings, General, Change visibility. Poi avvia di nuovo con «Run workflow», non con «Re-run»."
+          exit 1
+
+      # main as it is now, not as it was when the photograph arrived: another run may have filed something away since.
+      # Everything but the contents of the originals already filed, which would be downloaded again every time.
+      - name: Prende le foto in arrivo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: arrivo
+          fetch-depth: 0
+          sparse-checkout: |
+            /*
+            !/pubblicate/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Prende la galleria
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.GALLERIA }}
+          ref: main
+          path: galleria
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: galleria/.nvmrc
+          cache: npm
+          cache-dependency-path: galleria/package-lock.json
+
+      # --ignore-scripts: no dependency may run code at install time.
+      - run: npm ci --ignore-scripts --omit=dev
+        working-directory: galleria
+
+      - name: Prepara le foto
+        id: prepara
+        run: node galleria/scripts/arrivo.js --inbox arrivo --out "$RUNNER_TEMP/esito"
+
+      - name: Le passa alla consegna
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: esito
+          path: ${{ runner.temp }}/esito
+          if-no-files-found: error
+          retention-days: 1
+
+  # Sends, files away and tells. On a machine of its own, where nothing that comes from packages has run: the key of the
+  # gallery is seen by one step, which uses git and ssh.
+  consegna:
+    needs: prepara
+    if: ${{ !cancelled() }} # also when the preparation has failed: somebody must say so
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write # files the originals away, comments on the commit
+      issues: write # says what a photograph lacks
+    env:
+      # "Re-run failed jobs" would bring here the photographs prepared the time before: what has been corrected or taken
+      # away in the gallery since then would come back. They must be prepared again.
+      PRONTO: ${{ needs.prepara.result == 'success' && needs.prepara.outputs.tentativo == github.run_attempt }}
+      VECCHIA: ${{ needs.prepara.result == 'success' && needs.prepara.outputs.tentativo != github.run_attempt }}
+    steps:
+      - name: Prende la galleria
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.GALLERIA }}
+          ref: main
+          path: galleria
+          persist-credentials: false
+
+      - name: Prende le foto preparate
+        if: env.PRONTO == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: esito
+          path: ${{ runner.temp }}/esito
+
+      - name: Prende le foto in arrivo
+        if: env.PRONTO == 'true' && needs.prepara.outputs.pronte != '0'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: arrivo
+          sparse-checkout: |
+            /*
+            !/pubblicate/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # Started by hand it runs in any case: with nothing to send, it tries the key.
+      - name: Le manda alla galleria
+        if: env.PRONTO == 'true' && (needs.prepara.outputs.nuove != '0' || github.event_name == 'workflow_dispatch')
+        run: bash galleria/scripts/arrivo-spedisci.sh galleria "$RUNNER_TEMP/esito" arrivo
+        env:
+          CHIAVE_GALLERIA: ${{ secrets.CHIAVE_GALLERIA }}
+
+      - name: Archivia gli originali
+        if: env.PRONTO == 'true' && needs.prepara.outputs.pronte != '0'
+        run: bash galleria/scripts/arrivo-archivia.sh arrivo "$RUNNER_TEMP/esito"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ !cancelled() }}
+        with:
+          node-version-file: galleria/.nvmrc
+          package-manager-cache: false
+
+      # Waits for the photographs to be online, then says so. It also says what went wrong, so it runs in any case.
+      - name: Avvisa
+        if: ${{ !cancelled() }}
+        run: node galleria/scripts/arrivo-avvisi.js "$RUNNER_TEMP/esito"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PRIVATO: ${{ github.event.repository.private }}

@@ -162,6 +162,38 @@ test('with nothing to send, a good key is only tried', async () => {
   assert.equal(await git(server, 'log', '--format=%s', 'main'), 'Inizio');
 });
 
+test('whoever changes his mind in time is heard: if something has changed since the preparation, nothing goes', async () => {
+  const gallery = await repository('galleria-ripensata', { 'photos/a.jpg': 'a', 'gallery.config.json': CONFIG });
+  const inbox = await repository('privato-ripensato', { 'x.jpg': 'originale' });
+  const head = await git(inbox.copy, 'rev-parse', 'HEAD');
+  const out = await results('esito-ripensato', {
+    'photos/lago.jpg': 'lago',
+    'photos/lago.yml': 'title: Lago',
+    files: 'photos/lago.jpg\nphotos/lago.yml\n',
+    commit: 'Foto: Lago\n',
+    moves: `x.jpg\0${await git(inbox.copy, 'rev-parse', 'HEAD:x.jpg')}\0pubblicate/lago.jpg\0`,
+    'arrivo.json': JSON.stringify({ head }),
+  });
+  await put(inbox.copy, { 'x.jpg.txt': 'nascosta: sì' }, 'Create x.jpg.txt');
+  await git(inbox.copy, 'push', '-q', 'origin', 'HEAD:main');
+  const send = () => shell('arrivo-spedisci.sh', [gallery.copy, out, inbox.copy], { GALLERIA_URL: gallery.server });
+  const fileAway = () => shell('arrivo-archivia.sh', [inbox.copy, out], { ARRIVO_URL: inbox.server, GITHUB_TOKEN: 'x' });
+  const { stdout } = await send(); // not a failure: the next run is already in line
+  assert.match(stdout, /se ne occupa la prossima esecuzione/);
+  assert.equal(await outcome(out), 'superata');
+  await fileAway();
+  assert.equal(await git(gallery.server, 'log', '--format=%s', 'main'), 'Inizio');
+  assert.equal(await git(inbox.server, 'show', 'main:x.jpg'), 'originale');
+
+  // Prepared again on what is there now, it goes.
+  await writeFile(path.join(out, 'arrivo.json'), JSON.stringify({ head: await git(inbox.copy, 'rev-parse', 'HEAD') }));
+  await send();
+  await fileAway();
+  assert.equal(await outcome(out), 'ok');
+  assert.equal(await git(gallery.server, 'log', '-1', '--format=%s', 'main'), 'Foto: Lago');
+  assert.equal(await git(inbox.server, 'show', 'main:pubblicate/lago.jpg'), 'originale');
+});
+
 test('filing away: the originals move, the texts go, what has arrived meanwhile stays', async () => {
   const { server, copy } = await repository('privato', {
     'README.md': 'x',
@@ -211,6 +243,7 @@ const WAITS = {
   sha: SHA,
   reasons: ['manca la descrizione (una frase)', 'altro'],
   template: 'titolo: Lago\ndescrizione:\n',
+  page: { path: 'viaggio/Lago_1.jpg.txt', exists: false },
 };
 const linkIn = (body, label) => new URL(new RegExp(`\\[${label}\\]\\(([^)\\s]+)\\)`).exec(body)[1]);
 
@@ -220,7 +253,7 @@ test('the message for a photograph that waits leads to a page ready to be filled
   assert.match(body, /^@andrea \*\*Lago\\_1\.jpg\*\*/); // named, so that GitHub sends a notice; the name of a file is not markup
   const link = linkIn(body, 'Completa qui');
   assert.equal(link.origin + link.pathname, 'https://github.com/io/arrivo/new/main');
-  assert.equal(link.searchParams.get('filename'), 'viaggio/Lago_1.txt');
+  assert.equal(link.searchParams.get('filename'), 'viaggio/Lago_1.jpg.txt');
   assert.equal(link.searchParams.get('value'), WAITS.template);
   assert.ok(body.includes(mark('viaggio/Lago_1.jpg')));
   // Parentheses would close the link before its end; words that are too long for an address are only shown.
@@ -231,13 +264,23 @@ test('the message for a photograph that waits leads to a page ready to be filled
   assert.equal(linkIn(long, 'Completa qui').searchParams.get('value'), null);
   assert.ok(long.length < 10000);
   // The text file is there already: it is corrected, not created again.
-  assert.match(waitingIssue({ ...WAITS, note: 'Lago 1.txt' }, context).body, /\/edit\/main\/Lago%201\.txt/);
-  assert.match(waitingIssue({ ...WAITS, note: 'x.txt', confirm: true }, context).body, /aggiungi una riga vuota in fondo/);
-  // What is wrong is the file: no lines to fill in.
-  const broken = waitingIssue({ ...WAITS, template: '', broken: true, reasons: ["non riesco ad aprire l'immagine (x)"] }, context).body;
-  assert.match(broken, /\/upload\/main\/viaggio\) con lo stesso nome\. Le righe che hai già scritto restano/);
-  const raw = waitingIssue({ ...WAITS, photo: 'x.raf', reasons: ['è un RAW'], template: '' }, context).body;
-  assert.match(raw, /\/delete\/main\/x\.raf[\s\S]*Quando il file non c'è più chiudo io/);
+  const there = { ...WAITS, page: { path: 'Lago 1.txt', exists: true } };
+  assert.match(waitingIssue(there, context).body, /\[Correggi qui\]\([^)]*\/edit\/main\/Lago%201\.txt\)/);
+  assert.match(waitingIssue({ ...there, confirm: true }, context).body, /aggiungi una riga vuota in fondo/);
+  // An answer to the message is read by nobody, and the notice by mail invites to give one.
+  assert.match(body, /Una risposta scritta qui sotto non la leggo/);
+  // What is wrong is the file: its lines are there to be used again, not to be confirmed.
+  const broken = { ...WAITS, broken: true, reasons: ["non riesco ad aprire l'immagine (x)"] };
+  const same = waitingIssue(broken, context).body;
+  assert.match(same, /\/upload\/main\/viaggio\) con queste righe\. Se il nome non è identico[\s\S]*\/delete\/main\/viaggio\/Lago_1\.jpg/);
+  assert.match(same, /```text\ntitolo: Lago\n/);
+  assert.doesNotMatch(same, /Completa qui/);
+  const raw = waitingIssue({ ...broken, photo: 'x.raf', reasons: ['è un RAW'], template: 'titolo:\ndescrizione:\n' }, context).body;
+  assert.match(raw, /Esportala in JPEG e \[caricala\][^)]*\) con le sue righe, poi \[cancella questo file\][^)]*x\.raf\)/);
+  assert.match(raw, /Quando questo file non c'è più[\s\S]*chiudo io/);
+  assert.doesNotMatch(raw, /```/);
+  const film = waitingIssue({ ...WAITS, photo: 'x.mov', page: undefined, template: '' }, context).body;
+  assert.match(film, /Se è una foto[\s\S]*\/delete\/main\/x\.mov/);
   assert.match(body, /Quando sarà online chiudo io[\s\S]*\/delete\/main\/viaggio\/Lago_1\.jpg/); // there is always a way out
   assert.match(orphanIssue('DSCF9.txt', context).body, /docs\/AGGIUNGERE-FOTO\.md#modificare/);
 });
@@ -260,24 +303,30 @@ test('what is wrong with the delivery is called by its name', () => {
     /due punti[\s\S]*\[Correggi prova-uno\.yml\]\(https:\/\/github\.com\/io\/foto\/edit\/main\/photos\/prova-uno\.yml\)/,
   );
   for (const reason of ['chiave-manca', 'preparazione', 'vecchia', 'altro'])
-    assert.match(said(reason).body, /^@andrea [\s\S]*non si è perso nulla/);
+    assert.match(said(reason).body, /^@andrea [\s\S]*Le foto che sono ancora qui restano in attesa, non si è perso nulla/);
 });
 
 /** Plays GitHub (issues and comments of a repository) and the published gallery. */
 async function pretend(photos, issues = []) {
   const calls = [];
-  const state = { photos, issues, refuses: () => false };
+  const state = { photos, issues, comments: {}, refuses: () => false, faults: 0 };
   const server = http.createServer(async (request, response) => {
     let text = '';
     for await (const chunk of request) text += chunk;
     const answer = (data, status = 200) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data));
     const url = new URL(request.url, 'http://x');
     if (url.pathname === '/manifest.json') return answer({ schema: 1, photos: state.photos });
+    if (state.faults > 0) {
+      state.faults -= 1;
+      return answer({}, 502);
+    }
+    if (request.method === 'GET' && url.pathname.includes('/commits/')) return answer(state.comments[url.pathname] ?? []);
     if (request.method === 'GET')
       return answer(url.searchParams.get('page') === '1' ? state.issues.filter((issue) => issue.state !== 'closed') : []);
     const body = JSON.parse(text);
     if (state.refuses(body)) return answer({}, 422);
     calls.push({ method: request.method, where: url.pathname.replace('/repos/io/arrivo', ''), body, token: request.headers.authorization });
+    if (url.pathname.includes('/commits/')) (state.comments[url.pathname] ??= []).push(body);
     if (request.method === 'POST' && url.pathname.endsWith('/issues'))
       state.issues.push({ number: 100 + state.issues.length, state: 'open', ...body });
     if (request.method === 'PATCH')
@@ -330,7 +379,7 @@ const tell = (out, { url }, env = {}) =>
       ...env,
     },
   });
-const arrivo = (lists) => JSON.stringify({ head: 'fff', site, ready: [], stopped: [], orphans: [], ...lists });
+const arrivo = (lists) => JSON.stringify({ head: 'fff', site, ready: [], stopped: [], orphans: [], unheard: [], ...lists });
 
 test('telling: one issue for each photograph that waits, one message for each upload that is online', async () => {
   const old = { number: 7, state: 'open', title: 'b.jpg: manca il titolo', body: `...${mark('b.jpg')}` };
@@ -382,9 +431,13 @@ test('telling: one issue for each photograph that waits, one message for each up
   assert.deepEqual(await again({ orphans: ['DSCF9.txt'] }), ['POST /issues', 'POST /issues/103/comments', 'PATCH /issues/103']);
   assert.deepEqual(await again({}), ['POST /issues/104/comments', 'PATCH /issues/104']);
   assert.match(github.calls[0].body.body, /o è andato nella galleria[\s\S]*o è stato tolto o rinominato/);
-  // Lines that say of no photograph: an answer on the commit that has them.
-  assert.deepEqual(await again({ unheard: { sha: SHA } }), [`POST /commits/${SHA}/comments`]);
+  // Lines that say of no photograph: an answer on the commit that has them, once.
+  assert.deepEqual(await again({ unheard: [SHA] }), [`POST /commits/${SHA}/comments`]);
   assert.match(github.calls[0].body.body, /^@andrea nel riquadro ci sono delle righe che non dicono di quale foto parlano/);
+  assert.deepEqual(await again({ unheard: [SHA] }), []);
+  // Something has changed in the meantime: the run for that change will speak, this one says nothing.
+  await writeFile(path.join(out, 'spedizione'), 'superata\n');
+  assert.deepEqual(await again({ ready: [READY], stopped: [WAITS], orphans: ['x.txt'] }), []);
   github.close();
 });
 
@@ -392,6 +445,7 @@ test('telling: a preparation that failed closes nothing, and a message refused d
   const waits = { number: 7, state: 'open', title: 'x.jpg: manca il titolo', body: `...${mark('x.jpg')}` };
   const github = await pretend([], [waits]);
   const out = await results('esito-niente', { 'altro.txt': '' });
+  github.state.faults = 1; // a question that GitHub does not answer is asked again
   await tell(out, github);
   assert.deepEqual(github.said(), ['POST /issues']);
   assert.match(github.calls[0].body.title, /non sono riuscito a prepararle/);

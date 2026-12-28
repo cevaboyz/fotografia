@@ -13,8 +13,7 @@ updates:
       - dependency-name: '@playwright/test'
         update-types: ['version-update:semver-major']
   # Actions are pinned to commit ids; Dependabot keeps the pins (and the version comments) current.
-  # arrivo/ holds the workflow of the private repository: when it changes, copy it there again.
   - package-ecosystem: github-actions
-    directories: [/, /arrivo]
+    directory: /
     schedule:
       interval: weekly

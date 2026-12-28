@@ -2,7 +2,7 @@
 # Sends the photographs prepared by arrivo.js to the gallery. It is the only step that holds the key of the gallery: it
 # runs on a machine where no code that comes from packages has been, and uses nothing but git and ssh.
 #
-#   CHIAVE_GALLERIA=<private key> GALLERIA=<owner/name> bash scripts/arrivo-spedisci.sh <gallery> <results>
+#   CHIAVE_GALLERIA=<private key> GALLERIA=<owner/name> bash scripts/arrivo-spedisci.sh <gallery> <results> [<private repository>]
 #
 # With nothing to send it only tries the key. How it went is written in <results>/spedizione, for the step that tells
 # the person.
@@ -10,6 +10,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 out=$(cd "$2" && pwd)
+now=$([ ! -d "${3:-}" ] || git -C "$3" rev-parse HEAD) # the private repository as it is at this moment
 cd "$1"
 remote=${GALLERIA_URL:-git@github.com:${GALLERIA:?owner/name of the gallery}.git}
 
@@ -48,6 +49,14 @@ if [ ! -s "$out/files" ]; then
   push --dry-run || { explain && give_up altro 'non riesco a raggiungere la galleria'; }
   echo ok > "$out/spedizione"
   echo 'La chiave della galleria funziona.' | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  exit 0
+fi
+
+# Something has changed since the photographs were prepared: one may have been taken away, or hidden. What gets out does
+# not come back, so nothing goes. The run for that change is already in line, and starts again from the beginning.
+if [ -n "$now" ] && [ "$now" != "$(jq -r .head "$out/arrivo.json")" ]; then
+  echo superata > "$out/spedizione"
+  echo 'Nel frattempo è arrivato altro: non mando nulla, se ne occupa la prossima esecuzione.' | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
   exit 0
 fi
 
