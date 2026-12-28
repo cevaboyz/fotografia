@@ -7,7 +7,7 @@
 // stands on its own: one that lacks something waits, and says what it lacks, while the others go on.
 //
 // This step only writes files, in a job that holds no key: it runs code that comes from packages, on files that may
-// come from anywhere. Sending, filing and telling are in another job (see arrivo/pubblica.yml).
+// come from anywhere. Sending, filing and telling are in another job (see .github/workflows/arrivo.yml).
 import { execFile } from 'node:child_process';
 import { access, appendFile, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -16,7 +16,7 @@ import { isDeepStrictEqual, parseArgs, promisify } from 'node:util';
 import YAML from 'yaml';
 import { loadConfig, ROOT } from './lib/config.js';
 import { mediaHash } from './lib/images.js';
-import { asideFrom, careful, isField, loose, namedIn, partFor, readFields, readInfo, speaks, titleFrom } from './lib/info.js';
+import { asideFrom, doubtful, isField, loose, namedIn, partFor, readFields, readInfo, speaks, titleFrom } from './lib/info.js';
 import { loadPhotos } from './lib/photos.js';
 import { prepareImage, sidecarText } from './lib/prepare.js';
 import { slugify } from './lib/slug.js';
@@ -70,8 +70,8 @@ async function look(inbox) {
     if (file && !NOT_WAITING.test(file)) files.set(file, blob);
   }
   // Names are never given to git as patterns: "foto[1].jpg" would also be foto1.jpg. A merge says nothing of its own.
-  // By date a commit could come before the one it was made upon, if they are of the same second: not in this order.
-  const log = await git('log', '--topo-order', '--no-merges', '--no-renames', '--name-status', '-z', '--format=%x01%H%x00%B%x00');
+  // --date-order: from the newest, but never a commit after the one it was made upon, as may happen within one second.
+  const log = await git('log', '--date-order', '--no-merges', '--no-renames', '--name-status', '-z', '--format=%x01%H%x00%B%x00');
   const commits = log
     .split(/\x01(?=[0-9a-f]{40,64}\0)/) // eslint-disable-line no-control-regex
     .slice(1)
@@ -171,7 +171,7 @@ export async function writtenAbout(photo, { commits, photos, texts, read }) {
     else if (!moment.doubt) {
       moment.texts = [...moment.texts.slice(0, own ? -1 : undefined), text];
       const words = loose(own);
-      if (careful(words)) moment.asides.push(words);
+      if (doubtful(words)) moment.asides.push(words);
       else if (words) moment.notes.push(`non ho usato quello che hai scritto nel riquadro: «${words}»`);
     }
     const why = unsure

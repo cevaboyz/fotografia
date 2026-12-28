@@ -1,7 +1,9 @@
 // What a person writes next to a photograph, in all the ways a person writes it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { loadConfig, ROOT } from '../../scripts/lib/config.js';
 import { asideFrom, namedIn, partFor, readDate, readFields, readInfo, speaks, titleFrom } from '../../scripts/lib/info.js';
+import { loadPhotos } from '../../scripts/lib/photos.js';
 
 const KNOWN = ['alberi', 'animali', 'bianco-e-nero', 'cina', 'lago', 'montagna', 'nebbia', 'persone'];
 const FOUR = `titolo: Lago Nero all'alba
@@ -455,6 +457,26 @@ test('words above the first name: a heading is only told, a sentence stops them 
   }
 });
 
+test('a request to wait that stands by itself is for all the photographs of the upload', () => {
+  const [one, two] = [`DSCF1234.jpg\n${LAKE}`, `DSCF1240.jpeg\n${HORSES}`];
+  for (const text of [
+    `${one}\n\n${two}\n\nNon pubblicarle ancora, aspetto il permesso degli sposi`,
+    `${one}\n\n${two}\nNon pubblicatele ancora`, // the last line of all
+    `${one}\n\n${two}\n\nnascosta: sì`,
+    `${one}\n\nQuesta non pubblicarla ancora:\n${two}`,
+    `${one}\n\nnascosta: sì\n\n${two}`,
+  ]) {
+    for (const photo of PHOTOS) assert.ok(got(text, photo).problems, `${photo} did not wait in:\n${text}`);
+  }
+  // One that is among the lines of a photograph is only for that one, and a note is for nobody.
+  for (const line of ['nascosta: sì', 'da non mettere online']) {
+    const text = `DSCF1234.jpg\n${line}\n${LAKE}\n\n${two}`;
+    assert.ok(got(text, 'DSCF1234.jpg').problems, line);
+    assert.equal(got(text, 'DSCF1240.jpeg').title, 'Due cavalli', line);
+  }
+  for (const photo of PHOTOS) assert.ok(got(`${one}\n\n${two}\n\n# non pubblicare la prossima volta`, photo).title);
+});
+
 test('a text that came with something else counts only under the whole name of the photograph', () => {
   const lone = (text, came = [], more) => partFor(text, 'lago.jpg', came, { others: ['lago.jpg', 'x.jpg'], ...more }).texts;
   assert.deepEqual(lone(LAKE), []);
@@ -504,15 +526,35 @@ test('a small word after a name says that it is a word of the sentence', () => {
 
 test('whoever asks to wait is asked, wherever it is written', () => {
   // Under the description, where a line would be its continuation.
-  for (const line of ['Aspetta a pubblicarla, devo sentire Marco', 'Da pubblicare a Natale', 'non metterla online']) {
+  for (const line of [
+    'Aspetta a pubblicarla, devo sentire Marco',
+    'Da pubblicare a Natale',
+    'non metterla ancora',
+    'Aspetta, devo chiedere il permesso a Marco',
+    'Riservata fino a maggio',
+    'Privata, solo per la famiglia',
+    'manca il consenso degli sposi',
+  ]) {
     assert.match(why(`titolo: Uno\ndescrizione: Un lago\n${line}`), /non so se vuoi nasconderla/, line);
     assert.match(page(`titolo: Uno\ndescrizione: Un lago\n${line}`), /^descrizione: Un lago\n[\s\S]*\nnascosta:\n# /m, line);
   }
-  for (const line of ['dove il pubblico non arriva', 'nascosta tra gli alberi', 'ancora sotto la neve']) {
+  for (const line of [
+    'dove il pubblico non arriva',
+    'nascosta tra gli alberi',
+    'ancora sotto la neve',
+    'aspetta il suo turno',
+    'in una piazza pubblica',
+    'privata del campanile',
+    'fotografata con il permesso del museo',
+  ]) {
     assert.equal(why(`titolo: Uno\ndescrizione: Una chiesa\n${line}`), '', line);
   }
+  // Asked with a name of its own invention: the page has the question all the same.
+  for (const line of ['privata: sì', 'pubblica: no', '\nNon pubblicatela ancora: aspetto Marco']) {
+    assert.match(page(`${FOUR}${line}`), /\nnascosta:\n# /, line);
+  }
   // The title of the commit: one that GitHub writes, or that says what the photograph is, asks for nothing.
-  for (const title of ['Non pubblicare ancora', 'Privata', 'Bozza', 'Aspettare il permesso']) {
+  for (const title of ['Non pubblicare ancora', 'Privata', 'Bozza', 'Aspettare il permesso', 'Upload da non pubblicare']) {
     assert.deepEqual(asideFrom(title), [title]);
     assert.equal(titleFrom(title), '', title);
   }
@@ -529,6 +571,12 @@ test('small things that a person writes and a machine does not expect', () => {
   const tags = (value) => read(`${FOUR}temi: ${value}`.replace('temi: montagna, lago\n', '')).info.tags;
   assert.deepEqual(tags('montagna e lago e neve'), ['montagna', 'lago', 'neve']);
   assert.deepEqual(tags('bianco e nero, luna e stelle'), ['bianco-e-nero', 'luna-e-stelle']);
+  assert.deepEqual(tags('montagna lago / nebbia'), ['montagna', 'lago', 'nebbia']);
+  assert.deepEqual(tags('lago ghiacciato'), ['lago-ghiacciato']);
+  // One of our names in a title: the page has it whole, between quotes, and a yes is enough.
+  const title = page('titolo: Un luogo: la baita\ndescrizione: Una baita');
+  assert.match(title, /^titolo: "Un luogo: la baita"\n/);
+  assert.equal(read(title).info.title.it, 'Un luogo: la baita');
   assert.equal(readDate('12 ottobre 2026'), '2026-10-12T00:00:00');
   assert.equal(readDate('1° Maggio 2026, ore 7.05'), '2026-05-01T07:05:00');
   for (const wrong of ['12 brumaio 2026', '31 febbraio 2026', 'ottobre 2026']) assert.equal(readDate(wrong), null, wrong);
@@ -541,4 +589,16 @@ test('small things that a person writes and a machine does not expect', () => {
   );
   assert.match(here.guess, /Lago Nero/);
   assert.ok(there.doubt && !there.guess);
+});
+
+test('the texts of the real gallery would all have passed without a question', async () => {
+  const { photos } = await loadPhotos(`${ROOT}/photos`, await loadConfig());
+  assert.ok(photos.length > 0);
+  for (const { id, title, alt, caption, location, tags } of photos) {
+    // The description on more lines, as in a box that is not wide.
+    const folded = (text) => text.replace(/(.{25,40}) /g, '$1\n');
+    const text = `titolo: ${title.it}\ndescrizione: ${folded(alt.it)}\n${caption?.it ? `didascalia: ${folded(caption.it)}\n` : ''}luogo: ${location}\ntemi: ${tags.join(', ')}`;
+    const { info, problems } = readInfo(text, { knownTags: tags, asides: asideFrom(title.it).filter((words) => words !== title.it) });
+    assert.deepEqual([problems, info.title.it, info.alt.it], [[], title.it, alt.it], id);
+  }
 });

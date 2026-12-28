@@ -1,7 +1,7 @@
 # Configurazione iniziale
 
 Da fare una volta sola. I passi 1-3 mettono online le immagini, il passo 4 pubblica la pagina sul
-sito, i passi 5-6 completano sicurezza e integrazione.
+sito, i passi 5-6 completano sicurezza e integrazione, il passo 7 serve a caricare le foto dal sito di GitHub.
 
 ## 1. Repository
 

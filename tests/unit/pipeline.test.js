@@ -277,6 +277,12 @@ test('with an empty cache, what is online already is not encoded again', async (
   answer = { [`/foto/${avif.src}`]: await sharp(online).resize(100).avif().toBuffer() };
   await build('third', publishedAt(base));
   assert.deepEqual(await made('third', avif), await made('first', avif));
+  // Nor is one that was cut short, or an empty answer.
+  for (const broken of [online.subarray(0, online.length / 2), Buffer.alloc(0)]) {
+    const files = publishedAt(base);
+    answer = { [`/foto/${avif.src}`]: broken };
+    assert.equal(await files({ src: avif.src, format: 'avif', width: avif.w, height: avif.h }), null);
+  }
   // A gallery that does not answer is asked once.
   await new Promise((resolve) => server.close(resolve));
   server.closeAllConnections();

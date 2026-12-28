@@ -164,12 +164,13 @@ class Story {
       spoken.set(k, mine.wait);
       other = [this.who.get(its), wait];
     }
-    const all = several && parts.length && chance(0.06);
-    const above = all
-      ? pick(WAIT_ALL)
-      : several && parts.length && chance(0.12)
-        ? pick(['Viaggio in Cina', 'luogo: Ovunque', '# non pubblicare'])
-        : '';
+    // A request for all of them: at the beginning, at the end, or above a name in the middle, where it is for that one but
+    // the one before cannot know it.
+    const all = several && parts.length && chance(0.09) && pick(['above', 'below', ...(parts[1] ? ['between'] : [])]);
+    if (all === 'below') parts.push(pick(['Non pubblicarle ancora, aspetto il permesso', 'nascosta: sì', 'Da non mettere online']));
+    if (all === 'between') parts[1] = `${pick(['Questa non pubblicarla ancora:', 'nascosta: sì'])}\n${parts[1]}`;
+    const heading = several && parts.length && chance(0.12) && pick(['Viaggio in Cina', 'luogo: Ovunque', '# non pubblicare']);
+    const above = all === 'above' ? pick(WAIT_ALL) : heading;
     const title = chance(0.05) ? pick(WAIT_TITLE) : chance(0.08) ? pick(['Nuove foto', 'Prima neve']) : 'Add files via upload';
     const message = [title, above, ...parts].filter(Boolean).join('\n\n');
     const changes = brought.map(([file]) => [file, `image ${this.version} ${file}`]);

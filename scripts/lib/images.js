@@ -60,11 +60,14 @@ export function publishedAt(baseUrl) {
       reachable = false; // one wait is enough
       return null;
     }
-    // sharp calls AVIF by the name of its container.
-    const found = await sharp(buffer)
-      .metadata()
-      .catch(() => ({}));
-    if (found.format !== (format === 'avif' ? 'heif' : format) || found.width !== width || found.height !== height) return null;
+    try {
+      const found = await sharp(buffer).metadata();
+      // sharp calls AVIF by the name of its container.
+      if (found.format !== (format === 'avif' ? 'heif' : format) || found.width !== width || found.height !== height) return null;
+      await sharp(buffer).stats(); // reads it all: a file that was cut short has a good beginning
+    } catch {
+      return null; // not an image: it is encoded again
+    }
     files.count += 1;
     return buffer;
   };

@@ -122,5 +122,5 @@ Questo repository ha bisogno di una chiave per scrivere nella galleria. Dal Term
    ```
 
 Se pensi che qualcuno abbia visto la chiave, cancellala dalle
-[Deploy keys](https://github.com/cevaboyz/fotografia/settings/keys) e ripeti questi passi: le foto già online non ne
-risentono.
+[Deploy keys](https://github.com/cevaboyz/fotografia/settings/keys) e ripeti questi passi. Al punto 3 il secret c'è già:
+aggiornalo dalla [lista](../../settings/secrets/actions), con la matita. Le foto già online non ne risentono.
