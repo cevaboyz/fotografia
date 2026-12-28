@@ -25,7 +25,7 @@
     "animali": { "en": "animals" },
     "architettura": { "en": "architecture" },
     "bianco-e-nero": { "en": "black and white" },
-    "cina": { "en": "china" },
+    "cina": { "it": "Cina", "en": "China" },
     "lago": { "en": "lake" },
     "montagna": { "en": "mountains" },
     "nebbia": { "en": "fog" },

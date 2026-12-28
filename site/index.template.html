@@ -38,10 +38,12 @@
     </div>
 
     <main id="main">
+      <!-- The heading of the page, for those who cannot see it: outside the finder, so that it is there under the
+           contact sheet too. -->
+      <h1 class="sr-only">{{heading}}</h1>
+
       <!-- The finder: one photograph per screen, the instrument around it. -->
       <div class="finder" id="mirino" data-finder>
-        <h1 class="sr-only">{{heading}}</h1>
-
         <ol class="reel" data-reel tabindex="0" aria-label="{{reelLabel}}"></ol>
 
         <div class="scrub" data-scrub hidden aria-hidden="true">
@@ -54,7 +56,9 @@
           <header class="hud__top">
             <a class="logo" href="{{homeUrl}}" aria-label="{{homeLabel}}">AC<span class="logo__caret" aria-hidden="true">_</span></a>
             <span class="crumb" aria-hidden="true">{{section}}</span>
-            <button class="chip" type="button" data-filter-clear hidden><span data-filter-name></span></button>
+            <button class="chip" type="button" data-filter-clear hidden>
+              <span class="chip__box"><span class="chip__name" data-filter-name></span></span>
+            </button>
             <p class="counter" aria-hidden="true">
               <span class="counter__now roll" data-count-now></span><span class="counter__of">/</span
               ><span class="counter__total" data-count-total></span>

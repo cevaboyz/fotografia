@@ -59,12 +59,23 @@ Pages entro 950 MB con avviso a 700 MB, cartella `photos/` entro 600 MB.
 ## Interfaccia
 
 - L'indirizzo segue la fotografia nel mirino (`#foto=<nome>`), così si può copiare e mandare. Viene
-  riscritto sul posto: scorrere la serie non allunga la cronologia. I provini aggiungono una voce alla
-  cronologia: Indietro li chiude.
+  riscritto sul posto: scorrere la serie non allunga la cronologia. L'indirizzo senza `#foto=` è
+  quello della prima fotografia.
+- I provini aggiungono una voce alla cronologia: Indietro li chiude, Avanti li riapre sulla
+  fotografia in vista. Ricaricando la pagina con i provini aperti, i provini restano aperti. Un link
+  a una fotografia aperto mentre i provini sono aperti li chiude su quella fotografia.
+- Tastiera: frecce, Pag su e Pag giù, Inizio, Fine e Spazio scorrono la serie da qualunque punto
+  della pagina. Le lettere `p`, `d` e `f` (provini, dati, solo foto) valgono solo quando la tastiera
+  è su un elemento della galleria, cioè dopo Tab o un clic: una lettera battuta o dettata per errore
+  a pagina appena aperta non fa nulla.
 - Mentre la serie scorre la pagina aggiorna solo il contatore: titolo, dati e nitidezza seguono quando
   la foto arriva. Il lavoro fatto durante lo scorrimento fa saltare un fotogramma ad alcuni browser.
 - I testi stanno in `site/strings.json`, in italiano e in inglese; i temi sono scritti come parole, o
   con l'etichetta data in `tagLabels` (in `gallery.config.json`) per ciascuna lingua.
+- Titolo, descrizione e didascalia di una foto che esistono solo in italiano compaiono così anche
+  nella pagina inglese, marcati come italiano (`lang="it"`) per chi usa un lettore di schermo.
+- I dati del manifest sono letti con sospetto: testi troppo lunghi vengono troncati, una data che
+  non è una data non viene mostrata, un nome di foto ripetuto vale una volta sola.
 
 ## Tornare indietro
 
@@ -86,7 +97,10 @@ browser", la galleria online non funziona in un browser: è il segnale per annul
 ## Limiti noti
 
 - I test automatici usano Chromium, anche emulando un telefono. Safari e Firefox non ne fanno parte.
-
+- Durante il passaggio animato tra mirino e provini (meno di mezzo secondo) la pagina non sente
+  tocchi e clic: lo fanno le transizioni di vista del browser. La tastiera funziona anche lì.
+- Le descrizioni delle fotografie (`alt`) sono solo in italiano finché nei file `.yml` non si
+  aggiunge `alt.en`.
 - Senza JavaScript la galleria non mostra fotografie (c'è un messaggio). Le immagini non sono
   nell'HTML, quindi i motori di ricerca le indicizzano meno bene di una pagina statica.
 - Se GitHub Pages non risponde, la pagina mostra un messaggio con un pulsante per riprovare.

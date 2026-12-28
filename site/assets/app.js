@@ -5,6 +5,9 @@
 // Everything that comes from the manifest is written with textContent or through the CSSOM, never as HTML,
 // because the manifest may live on another origin.
 
+// This script runs: the page is not the one for browsers without scripts, even if theme.js did not arrive to say so.
+document.documentElement.classList.remove('no-js');
+
 const config = JSON.parse(document.getElementById('gallery-config').textContent);
 const { lang, strings: t } = config;
 const mediaBase = new URL(config.mediaBase, document.baseURI);
@@ -14,6 +17,7 @@ const MANIFEST_TIMEOUT_MS = 15000;
 const MANIFEST_MAX_CHARS = 5_000_000;
 const MAX_PHOTOS = 1000;
 const MAX_SOURCES = 16;
+const MAX_TAG_CHARS = 60;
 const READ_KEYS = ['focal', 'aperture', 'shutter', 'iso'];
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -85,7 +89,6 @@ const state = {
   assisted: false, // the ride in flight took over from the browser's snap after a drag
   heading: null, // the frame a gesture or a command is taking the reel to; null at rest, and when only the browser knows
   way: 0, // which way the reel last moved: 1 forward, -1 back, 0 at rest
-  opened: null, // the photograph the page opened on: while it is in view a plain address stays plain
   clean: false, // only the photograph, no instrument
   panel: false,
   resumePanel: false, // the data panel was open when the instrument was put away
@@ -118,18 +121,25 @@ const spoken = () => {
 
 /** Picks the page language, falling back to Italian (always present). */
 const pick = (value) => (value && (value[lang] || value.it)) || '';
+/** "it" when pick() had to fall back to Italian on a page in another language: the text is marked as Italian. */
+const fellBack = (value) => (lang !== 'it' && !value[lang] && value.it ? 'it' : '');
+/** Says in which language a text is, when it is not the language of the page. Assistive technology reads it so. */
+const setLang = (element, code) => (code ? element.setAttribute('lang', code) : element.removeAttribute('lang'));
 
 /** Resolves a manifest path and refuses anything that would leave the media origin (empty string). */
 function mediaUrl(src) {
   try {
     const url = new URL(String(src), mediaBase);
-    return url.origin === mediaBase.origin ? url.href : '';
+    // The protocol too: the origin of a blob: address is the page it was made on, not where a file is.
+    return url.protocol === mediaBase.protocol && url.origin === mediaBase.origin ? url.href : '';
   } catch {
     return '';
   }
 }
 
 const isText = (value) => typeof value === 'string';
+/** A text of the manifest, cut at a length no real one reaches: what the page lays out and measures stays bounded. */
+const cut = (text, max) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 const textMap = (value) =>
   value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([, text]) => isText(text))) : {};
 
@@ -141,7 +151,23 @@ function sourceList(list) {
   if (list == null) return [];
   if (!Array.isArray(list) || list.length === 0 || list.length > MAX_SOURCES) return null;
   const files = list.map((item) => ({ w: Number(item?.w), h: Number(item?.h), url: isText(item?.src) ? mediaUrl(item.src) : '' }));
-  return files.every((file) => file.w > 0 && file.h > 0 && file.url) ? files.sort((a, b) => a.w - b.w) : null;
+  const sound = (file) => file.w > 0 && file.h > 0 && Number.isFinite(file.w) && Number.isFinite(file.h) && file.url;
+  return files.every(sound) ? files.sort((a, b) => a.w - b.w) : null;
+}
+
+/**
+ * The date and time the camera wrote ("2026-10-12T07:41:00"), reduced to what the page shows: a day, and the hour
+ * and minute when they are there. A value that is not a date is dropped rather than shown as nonsense.
+ */
+function cleanTakenAt(value) {
+  const found = isText(value) ? /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(value) : null;
+  if (!found) return '';
+  const [year, month, day, hour, minute] = found.slice(1).map(Number);
+  if (year < 1 || month < 1 || month > 12 || day < 1) return '';
+  // The last day of that month, in a year with the same leap rule (years repeat every 400).
+  if (day > new Date(Date.UTC(2000 + (year % 400), month, 0)).getUTCDate()) return '';
+  const date = found[0].slice(0, 10);
+  return hour <= 23 && minute <= 59 ? `${date}T${found[4]}:${found[5]}` : date;
 }
 
 /**
@@ -152,17 +178,21 @@ function cleanPhoto(raw) {
   if (!raw || !isText(raw.id) || raw.id.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(raw.id)) return null;
   const width = Number(raw.width);
   const height = Number(raw.height);
-  if (!(width > 0 && height > 0)) return null;
+  if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height))) return null;
   const avif = sourceList(raw.sources?.avif);
   const webp = sourceList(raw.sources?.webp);
   if (!avif || !webp || avif.length + webp.length === 0) return null;
   const exif = textMap(raw.exif);
   const lqip = isText(raw.lqip) && raw.lqip.length < 8000 ? raw.lqip : '';
+  const [title, alt, caption] = [raw.title, raw.alt, raw.caption].map(textMap);
   return {
     id: raw.id,
-    title: pick(textMap(raw.title)) || raw.id,
-    alt: pick(textMap(raw.alt)),
-    caption: pick(textMap(raw.caption)),
+    title: cut(pick(title) || raw.id, 120),
+    titleLang: fellBack(title),
+    alt: cut(pick(alt), 600),
+    altLang: fellBack(alt),
+    caption: cut(pick(caption), 2000),
+    captionLang: fellBack(caption),
     width,
     height,
     ratio: width / height,
@@ -173,11 +203,14 @@ function cleanPhoto(raw) {
     // The files a plain <img> can always show: WebP, or AVIF when a manifest carries nothing else.
     plain: webp.length ? webp : avif,
     exif: Object.fromEntries(
-      ['camera', 'lens', 'focal', 'focal35', 'aperture', 'shutter', 'iso', 'filmSimulation'].map((key) => [key, exif[key] ?? '']),
+      ['camera', 'lens', 'focal', 'focal35', 'aperture', 'shutter', 'iso', 'filmSimulation'].map((key) => [key, cut(exif[key] ?? '', 100)]),
     ),
-    location: isText(raw.location) ? raw.location : '',
-    tags: Array.isArray(raw.tags) ? raw.tags.filter(isText).slice(0, 20) : [],
-    takenAt: isText(raw.takenAt) && /^\d{4}-\d{2}-\d{2}/.test(raw.takenAt) ? raw.takenAt : '',
+    location: isText(raw.location) ? cut(raw.location, 200) : '',
+    // A theme is a short slug; one that is not would be a key as wide as its text.
+    tags: Array.isArray(raw.tags)
+      ? raw.tags.filter((tag) => isText(tag) && tag.length > 0 && tag.length <= MAX_TAG_CHARS).slice(0, 20)
+      : [],
+    takenAt: cleanTakenAt(raw.takenAt),
   };
 }
 
@@ -193,7 +226,16 @@ async function loadManifest() {
     if (text.length > MANIFEST_MAX_CHARS) throw new Error('Manifest too large');
     const data = JSON.parse(text);
     if (data?.schema !== 1 || !Array.isArray(data.photos)) throw new Error('Unsupported manifest');
-    return data.photos.slice(0, MAX_PHOTOS).map(cleanPhoto).filter(Boolean);
+    const photos = [];
+    const ids = new Set();
+    for (const raw of data.photos.slice(0, MAX_PHOTOS)) {
+      const photo = cleanPhoto(raw);
+      // The id is the address of a photograph: a second entry with the same one could never be reached by its link.
+      if (!photo || ids.has(photo.id)) continue;
+      ids.add(photo.id);
+      photos.push(photo);
+    }
+    return photos;
   } finally {
     clearTimeout(timer);
   }
@@ -271,6 +313,7 @@ function buildFrame(photo) {
   const picture = node('picture');
   const img = node('img');
   img.alt = photo.alt || photo.title;
+  setLang(img, photo.alt ? photo.altLang : photo.titleLang);
   img.decoding = 'async';
   img.draggable = false;
   img.addEventListener('load', () => {
@@ -495,9 +538,12 @@ function shapeHud() {
   if (beside) {
     const side = clamp(Math.floor(rectOf(photo).x - SIDE_GAP), 160, 544);
     el.hud.style.setProperty('--side', `${side}px`);
-    // The longest word must fit in the column: a title can wrap between words, never inside one.
-    const longest = Math.max(...photo.title.split(/\s+/).map((word) => word.length));
-    size = clamp(side / (longest * 0.58), 28, 76);
+    // The longest word must fit in the column: a title can wrap between words, never inside one. And the whole
+    // title must fit in the height beside the photograph: many short words at full size would run up over the
+    // logo and off the screen.
+    const longest = photo.title.split(/\s+/).reduce((most, word) => Math.max(most, word.length), 1);
+    const room = el.finder.clientHeight - 160;
+    size = clamp(Math.min(side / (longest * 0.58), Math.sqrt((room * side) / (photo.title.length * 0.75))), 16, 76);
   } else {
     size = clamp((el.finder.clientWidth * 0.54) / (photo.title.length * 0.5), 24, 48);
   }
@@ -564,14 +610,15 @@ function renderHud() {
   const total = state.set.length;
 
   roll(el.title, photo.title);
-  el.title.dataset.fit = photo.title.length > 26 ? 's' : photo.title.length > 19 ? 'm' : 'l';
+  el.title.dataset.fit = photo.title.length > 31 ? 'xs' : photo.title.length > 26 ? 's' : photo.title.length > 19 ? 'm' : 'l';
+  setLang(el.title, photo.titleLang);
   roll(el.meta, [photo.location, shortDate(photo.takenAt)].filter(Boolean).join(', ') || t.noPlaceDate);
 
   const hasData = READ_KEYS.some((key) => photo.exif[key]);
   el.readout.classList.toggle('is-empty', !hasData);
   for (const key of READ_KEYS) {
     const slot = $(`[data-read="${key}"]`, el.readout);
-    const value = hasData ? readValue(photo, key) : key === 'focal' ? 'senza dati di scatto' : '';
+    const value = hasData ? readValue(photo, key) : key === 'focal' ? t.noDataShort : '';
     slot.hidden = !value;
     roll(slot, value);
   }
@@ -624,6 +671,16 @@ let homing = 0;
 let seenAt = null; // where the reel was at the last look, to tell rest from a quiet moment
 let stillFor = 0; // how many looks in a row found it there
 let lastStep = -Infinity; // when the last step of a run of keys or wheel was asked for
+let lookTimer = 0; // the next look at whether the reel is getting where a gesture sent it (see bindTouch)
+let owed = null; // the frame the last gesture was for, while the page is still watching whether the reel gets there
+
+// A command (a key, the wheel, the frame scale, the contact sheet, a link) takes over from the gesture before it:
+// the page stops watching whether the reel gets where that gesture sent it. Otherwise the look that follows a
+// flick would find the reel elsewhere and take it back to the frame the flick was for.
+function dropGesture() {
+  clearTimeout(lookTimer);
+  owed = null;
+}
 
 const topOf = (index) => index * state.frameHeight;
 const offFrame = () => Math.abs(el.reel.scrollTop - topOf(state.index)) > 2;
@@ -645,7 +702,9 @@ function arrive(again = false) {
   if (!changed && !again) return;
   const left = state.shown;
   state.shown = photo;
-  // The key of a missing file belongs to the keyboard only in the frame in view.
+  // The key of a missing file belongs to the keyboard only in the frame in view. If it had the focus when its
+  // frame was left, the focus goes back to the photographs: out of sight it would take the next press of Space.
+  if (left?.missing?.contains(document.activeElement)) el.reel.focus({ preventScroll: true });
   if (left?.retryKey) left.retryKey.tabIndex = -1;
   if (photo.retryKey) photo.retryKey.tabIndex = 0;
   // A file that failed while it was being fetched ahead gets another chance now that the visitor is here.
@@ -688,6 +747,7 @@ function rest() {
 // Put the reel on a frame at once. If it was moving, the browser may still be carrying it somewhere else:
 // then the frame is held for a moment, and onScroll puts the reel back on it as often as the browser takes it away.
 function cutTo(index) {
+  dropGesture();
   state.pending = null;
   state.heading = index;
   state.keep = state.moving ? { index, until: performance.now() + 1200 } : null;
@@ -807,6 +867,7 @@ function go(index) {
 // A smooth ride to a frame nearby. Where it is heading is remembered until it gets there, so that the next step
 // starts from there and a slow start is not taken for rest.
 function ride(target, assisted = false) {
+  if (!assisted) dropGesture(); // asked for by a key or the wheel, not by the gesture itself
   state.pending = target;
   state.heading = target;
   state.assisted = assisted; // it takes over from the browser's own snap after a drag
@@ -848,8 +909,6 @@ function jump(index) {
 // browser has carried it past.
 function bindTouch() {
   let touch = null; // the finger on the reel: the frame it started from, where it came down, how far it has gone
-  let lookTimer = 0;
-  let owed = null; // the frame the last gesture was for, while the page is still watching whether the reel gets there
   el.reel.addEventListener(
     'touchstart',
     (event) => {
@@ -986,6 +1045,7 @@ function scrubTo(index) {
   if (el.scrubN.textContent !== pad(index + 1)) navigator.vibrate?.(4);
   el.scrubN.textContent = pad(index + 1);
   el.scrubTitle.textContent = photo.title;
+  setLang(el.scrubTitle, photo.titleLang);
   // The counter in the bar says the same number as the large one, without its rolling: the thumb is faster than that.
   el.countNow.replaceChildren(node('span', 'roll__cur', pad(index + 1)));
   placeMark(index);
@@ -1083,12 +1143,15 @@ function markMore() {
 function fillPanel(photo) {
   if (!photo) return;
   $('[data-p-file]', el.panel).textContent = photo.id;
-  $('[data-p-title]', el.panel).textContent = photo.title;
+  const title = $('[data-p-title]', el.panel);
+  title.textContent = photo.title;
+  setLang(title, photo.titleLang);
   $('[data-p-where]', el.panel).textContent = [photo.location, dateAndTime(photo.takenAt)].filter(Boolean).join(', ') || t.noPlaceDate;
   // A caption is optional: its line is there only when the photograph has one.
   const caption = $('[data-p-caption]', el.panel);
   caption.textContent = photo.caption;
   caption.hidden = !photo.caption;
+  setLang(caption, photo.captionLang);
 
   const grid = $('[data-p-grid]', el.panel);
   const cells = [
@@ -1123,7 +1186,11 @@ function fillPanel(photo) {
   drawHistogram(photo);
   markMore();
 
-  $('[data-p-tags]', el.panel).replaceChildren(
+  const tags = $('[data-p-tags]', el.panel);
+  // The keys of the themes are made anew for each photograph. If the keyboard was on one of them it stays in the
+  // panel, on the first theme of the new photograph or on the key that closes the panel: not lost to the page.
+  const held = tags.contains(document.activeElement);
+  tags.replaceChildren(
     ...photo.tags.map((tag) => {
       const item = node('li');
       const button = node('button', 'key', themeName(tag));
@@ -1134,6 +1201,7 @@ function fillPanel(photo) {
       return item;
     }),
   );
+  if (held) ($('button', tags) ?? $('[data-toggle-panel]', el.panel)).focus({ preventScroll: true });
 }
 
 // Two drawings made from the numbers: how wide the lens saw, and how open it was.
@@ -1308,23 +1376,29 @@ const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 
 function thumbFailed(photo) {
   if (photo.thumbMissing) return;
-  photo.thumbTries = (photo.thumbTries ?? 0) + 1;
-  if (photo.thumbTries < 2) {
-    setTimeout(() => {
-      photo.thumb.src = photo.plain[0].url;
-    }, 1500);
-    return;
-  }
+  // The blank goes in at once, so that the mark is never seen, and the file is asked for once more behind it.
   photo.thumbMissing = true;
   photo.thumb.src = BLANK;
+  photo.thumbTries = (photo.thumbTries ?? 0) + 1;
+  if (photo.thumbTries < 3) setTimeout(() => askThumb(photo), 1500);
+}
+
+// Asks for the file of a thumbnail behind the blank that stands in for it: the blank stays until the file is here.
+function askThumb(photo) {
+  const again = new Image();
+  again.addEventListener('load', () => {
+    if (!photo.thumbMissing) return;
+    photo.thumbMissing = false;
+    photo.thumb.src = again.src;
+  });
+  again.src = photo.plain[0].url;
 }
 
 function retryThumbs() {
   for (const photo of state.photos) {
     if (!photo.thumbMissing) continue;
-    photo.thumbMissing = false;
     photo.thumbTries = 0;
-    photo.thumb.src = photo.plain[0].url;
+    askThumb(photo);
   }
 }
 
@@ -1424,18 +1498,30 @@ function swapView(update, from, to, after) {
   });
 }
 
+function pushSheet() {
+  try {
+    history.pushState({ sheet: true }, '');
+  } catch {
+    // A frame that may not touch its history: the sheet still opens, and closes from its own key.
+  }
+}
+
+// The step back from the entry of the sheet, which the page asked for when the sheet was closed, has been made.
+function landed() {
+  leaving = false;
+  // The sheet was opened again in the meantime: now it can have its entry. Otherwise the address is the one the
+  // finder had before the sheet opened: bring it up to date.
+  if (state.view === 'provini') pushSheet();
+  else writeHash();
+}
+
 function openSheet(tag, fromHistory = false) {
   if (!state.set.length || state.view === 'provini') return;
   state.view = 'provini';
   // Back closes the sheet, as it closes any page the visitor opened: the sheet gets its own entry in the history.
-  // (Opened by Forward, it already has one.)
-  if (!fromHistory) {
-    try {
-      history.pushState({ sheet: true }, '');
-    } catch {
-      // A frame that may not touch its history: the sheet still opens, and closes from its own key.
-    }
-  }
+  // (Opened by Forward, it already has one. Opened again while the step back from the last one is still on its
+  // way, it gets its entry when that step has been made: see landed.)
+  if (!fromHistory && !leaving) pushSheet();
   if (typeof tag === 'string' && tag !== state.filter) setFilter(tag);
   if (state.clean) setClean(false);
   const photo = current();
@@ -1449,7 +1535,10 @@ function openSheet(tag, fromHistory = false) {
       paintChrome();
       retryThumbs();
       showChosenTag();
-      photo.cell.scrollIntoView({ block: 'center' });
+      // The frame the visitor came from is in sight: in the middle of the screen, or, when it is in the first
+      // screenful of the sheet, where it lies with the sheet at its top and its heading whole.
+      el.sheet.scrollTop = 0;
+      if (photo.cell.getBoundingClientRect().bottom > innerHeight) photo.cell.scrollIntoView({ block: 'center' });
       // Keyboard and screen readers land on the frame the visitor came from.
       $('button', photo.cell).focus({ preventScroll: true });
     },
@@ -1462,15 +1551,14 @@ function openSheet(tag, fromHistory = false) {
 function closeSheet(photo = current(), fromHistory = false) {
   if (state.view !== 'provini') return;
   state.view = 'mirino';
-  // The entry the sheet added to the history goes with it. (Closed by Back, it is gone already.)
-  if (!fromHistory && history.state?.sheet) {
+  // The entry the sheet added to the history goes with it. (Closed by Back, it is gone already; and if a step back
+  // is already on its way, that is the one.)
+  if (!fromHistory && history.state?.sheet && !leaving) {
     leaving = true;
     history.back();
     // Should the step back never be reported, the address must not stay frozen.
     setTimeout(() => {
-      if (!leaving) return;
-      leaving = false;
-      writeHash();
+      if (leaving) landed();
     }, 1500);
   }
   swapView(
@@ -1480,6 +1568,10 @@ function closeSheet(photo = current(), fromHistory = false) {
       document.body.dataset.view = 'mirino';
       paintChrome();
       state.index = Math.max(0, state.set.indexOf(photo));
+      // A ride that was still in flight under the sheet may have moved the counter and the mark since the visitor
+      // asked to close it: they say the frame the finder opens on.
+      roll(el.countNow, pad(state.index + 1));
+      placeMark(state.index);
       // The photograph arrives already sharp when its file is here: the visitor has just chosen it.
       layout(true);
       el.reel.focus({ preventScroll: true });
@@ -1500,61 +1592,102 @@ function pickFromSheet(photo) {
 // ---------------------------------------------------------------- the address of a photograph
 
 // A photograph has an address (#foto=<id>): the page opens on it, and the address follows the photograph in view
-// as soon as the visitor leaves the one the page opened on, so that it can be copied and sent. It is rewritten in
-// place: moving through forty photographs must not need forty presses of Back.
+// as soon as the visitor leaves the first one, so that it can be copied and sent. It is rewritten in place: moving
+// through forty photographs must not need forty presses of Back. The plain address is the one the gallery opens
+// with, and stands for the first photograph.
+//
+// The contact sheet has an entry of its own in the history, so that Back closes it. Its address is the one of the
+// entry it was opened from: what makes it the entry of the sheet is its state.
 
 let leaving = false; // the page has asked the history to step back from the entry of the sheet
+let seenHash = location.hash; // the fragment as the page last saw or wrote it: a step that changes it is news
 
 // No decoding: valid ids are plain [a-z0-9-], anything else simply matches no photograph.
 const hashId = () => (location.hash.startsWith(HASH_PREFIX) ? location.hash.slice(HASH_PREFIX.length) : null);
 
-const dropHash = () => history.replaceState(history.state, '', location.pathname + location.search);
-
-// Called when the reel comes to rest.
-function writeHash() {
-  const photo = current();
-  // While the step back from the sheet is on its way the address still belongs to the entry being left.
-  if (!photo || leaving || state.view !== 'mirino') return;
-  // A visitor who has not left the photograph the page opened on keeps the plain address they came with.
-  if ((!hashId() && photo === state.opened) || hashId() === photo.id) return;
+function setAddress(url) {
   try {
-    history.replaceState(history.state, '', `${HASH_PREFIX}${photo.id}`);
+    history.replaceState(history.state, '', url);
   } catch {
     // Some browsers limit how often an address may change: the next rest writes it.
   }
+  seenHash = location.hash;
 }
 
-// The address changed under the page (a pasted link, Back, Forward): show the photograph it names.
+// The whole address without its fragment, not the path alone: a path that begins with two slashes would be read
+// as the name of another site.
+const dropHash = () => setAddress(location.href.split('#')[0]);
+
+// The address of the entry the browser is on names the photograph in view. A visitor who has not left the first
+// photograph keeps the plain address they came with.
+function nameInAddress() {
+  const photo = current();
+  if (!photo) return;
+  if ((!hashId() && photo === state.photos[0]) || hashId() === photo.id) return;
+  setAddress(`${HASH_PREFIX}${photo.id}`);
+}
+
+// Called when the reel comes to rest.
+function writeHash() {
+  // While the step back from the sheet is on its way the address still belongs to the entry being left. And under
+  // the sheet it waits: the entry of the sheet and the one below it keep the same address.
+  if (leaving || state.view !== 'mirino') return;
+  nameInAddress();
+}
+
+// The browser is on an entry of the finder whose address is news to the page (a link opened over the gallery,
+// Back or Forward between two addresses): the page shows the photograph that address names.
 function readHash() {
+  if (!state.set.length) return;
   const id = hashId();
-  if (!id || !state.set.length) return;
-  const photo = state.photos.find((item) => item.id === id);
-  if (!photo) {
-    dropHash(); // a stale or mistyped link: the photograph in view stays
-    return;
+  let photo = current(); // a fragment that is not the address of a photograph leaves the reel where it is
+  if (id != null) {
+    photo = state.photos.find((item) => item.id === id);
+    if (!photo) {
+      // A stale or mistyped link: the photograph in view stays, and the address goes back to naming it.
+      photo = current();
+      dropHash();
+      nameInAddress();
+    }
+  } else if (!location.hash) {
+    photo = state.photos[0];
   }
-  if (photo === current()) return;
   // A link must work even when its photograph is outside the theme in use.
   if (!state.set.includes(photo)) setFilter('');
-  if (state.view === 'provini') closeSheet(photo);
-  else jump(state.set.indexOf(photo));
+  // Such an entry has no sheet: a link opened while the sheet was up closes it on the photograph it names.
+  if (state.view === 'provini') closeSheet(photo, true);
+  else if (photo !== current()) jump(state.set.indexOf(photo));
 }
 
 function bindHistory() {
+  // A step in the history, and also a link opened over the gallery: the browser reports both this way.
   addEventListener('popstate', () => {
+    const moved = location.hash !== seenHash;
+    seenHash = location.hash;
     if (leaving) {
-      // The page's own step back, after the sheet was closed from the page. The address is now the one the finder
-      // had before the sheet opened: bring it up to date.
-      leaving = false;
-      writeHash();
-      return;
+      landed(); // the page's own step back, after the sheet was closed from the page
+    } else if (history.state?.sheet) {
+      // Back or Forward onto the entry of the sheet. It may be an old one, left behind when the sheet was closed and
+      // the visitor moved on: the sheet opens on the photograph in view and the entry takes its address. Read as a
+      // link, the address it was left with would close the sheet again and send the visitor back to an earlier frame.
+      if (state.view === 'mirino') openSheet(undefined, true);
+      nameInAddress();
+    } else if (state.view === 'provini' && !moved) {
+      // Back from the sheet to the entry it was opened from: it closes on the photograph it has marked (a theme
+      // chosen in the sheet may have changed it), and that entry takes its address.
+      closeSheet(current(), true);
+      nameInAddress();
+    } else if (moved) {
+      readHash();
     }
-    const sheet = Boolean(history.state?.sheet);
-    if (state.view === 'provini' && !sheet) closeSheet(current(), true);
-    else if (state.view === 'mirino' && sheet) openSheet(undefined, true);
-    else readHash();
   });
-  addEventListener('hashchange', readHash);
+  // Where a link opened over the gallery is reported only as a change of fragment. Otherwise the step has been
+  // dealt with above, and the fragment is as the page left it.
+  addEventListener('hashchange', () => {
+    const moved = location.hash !== seenHash;
+    seenHash = location.hash;
+    if (moved && !leaving && !history.state?.sheet) readHash();
+  });
 }
 
 // ---------------------------------------------------------------- input
@@ -1685,6 +1818,7 @@ function bind() {
     }
     // Letters work with Caps Lock on, too.
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    // The keys that move through the series work wherever the keyboard is on the page.
     const actions = {
       ArrowDown: () => step(1),
       ArrowRight: () => step(1),
@@ -1694,13 +1828,20 @@ function bind() {
       PageUp: () => step(-1),
       Home: () => go(0),
       End: () => go(state.set.length - 1),
+      Escape: () => (state.panel ? setPanel(false) : state.clean ? setClean(false) : null),
+    };
+    // A letter is a command only while the keyboard is on something of the gallery (the photographs, a key, the
+    // panel). With the keyboard nowhere, as it is when the page opens, a letter that is typed by mistake, or spoken
+    // to a program that types what it hears, is not meant for the gallery.
+    const letters = {
       p: () => openSheet(),
       d: () => setPanel(!state.panel),
       f: () => setClean(!state.clean),
-      Escape: () => (state.panel ? setPanel(false) : state.clean ? setClean(false) : null),
     };
+    const held = document.activeElement && document.activeElement !== document.body && document.activeElement !== document.documentElement;
     if (key === ' ' && !onControl) step(event.shiftKey ? -1 : 1);
-    else if (actions[key]) actions[key]();
+    else if (Object.hasOwn(actions, key)) actions[key]();
+    else if (Object.hasOwn(letters, key) && held) letters[key]();
     else return;
     event.preventDefault();
   });
@@ -1757,8 +1898,6 @@ async function boot() {
   // After a reload the browser would put the reel back where it was, some time after the page has placed it on the
   // photograph its address names: the two would race. The address decides, alone.
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  // An entry of the sheet left by an earlier life of this page (a reload while the sheet was open) has no sheet now.
-  if (history.state?.sheet) history.replaceState(null, '', location.href);
   try {
     state.photos = await loadManifest();
   } catch (error) {
@@ -1774,12 +1913,11 @@ async function boot() {
     state.set = state.photos;
     // A link to one photograph opens on it. A stale or mistyped one opens on the first and loses its fragment.
     const wanted = hashId();
-    if (wanted) {
+    if (wanted != null) {
       const index = state.photos.findIndex((photo) => photo.id === wanted);
       if (index >= 0) state.index = index;
       else dropHash();
     }
-    state.opened = current();
     if (state.set.length < 2) el.finder.classList.add('has-moved'); // nowhere to scroll to: no cue to scroll
     el.reel.replaceChildren(...state.photos.map(buildFrame));
     buildScale();
@@ -1791,12 +1929,18 @@ async function boot() {
   } catch (error) {
     // Unexpected data: fail in sight instead of leaving an empty finder on screen.
     console.warn('Gallery could not be rendered:', error);
+    // Nothing is left for the keys to act on: with no photographs they do nothing.
+    state.set = [];
+    state.photos = [];
     el.reel.replaceChildren();
     fail(t.loadErrorTitle, t.loadErrorHint);
     return;
   }
   document.body.classList.remove('is-booting');
   lock();
+  // Reloaded, or brought back by the browser, on the entry of the sheet: the sheet is open, as that entry says, and
+  // Back closes it. (Without this the first press of Back would seem to do nothing.)
+  if (history.state?.sheet) openSheet(undefined, true);
   // The words are measured again in their own typeface, which may arrive after the page has started.
   document.fonts?.ready.then(() => {
     measureKeys();

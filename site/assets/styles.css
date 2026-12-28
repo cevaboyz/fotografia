@@ -150,6 +150,7 @@ a {
 /* ---------------------------------------------------------------- shared pieces */
 
 .logo {
+  flex: none;
   font: 500 1.25rem/1 var(--font-display);
   letter-spacing: -0.02em;
   text-decoration: none;
@@ -494,6 +495,7 @@ a {
 }
 
 .counter {
+  flex: none; /* in a crowded bar the name of the theme gives way, never the number */
   margin-left: auto;
   display: flex;
   align-items: baseline;
@@ -514,7 +516,12 @@ a {
   font: 400 0.75rem/1 var(--font-mono);
 }
 
+/* The theme in use. In the row of the bar it gives way before it pushes anything out: a long name is cut short,
+   its cross never. */
 .chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 16rem;
   min-height: 2.75rem;
   padding: 0;
   border: 0;
@@ -522,19 +529,27 @@ a {
   color: var(--accent);
   font-size: 0.75rem;
   cursor: pointer;
-  white-space: nowrap;
 }
 
 /* The key is 44 px tall for the thumb; the box the eye sees is smaller. */
-.chip span {
-  display: inline-block;
+.chip__box {
+  display: flex;
+  align-items: baseline;
   padding: 0.25rem 0.5rem;
   border: 1px solid var(--accent);
 }
 
-.chip span::after {
+.chip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip__box::after {
   content: '×';
   content: '×' / '';
+  flex: none;
   margin-left: 0.375rem;
 }
 
@@ -797,6 +812,10 @@ a {
   font-size: 1.375rem;
 }
 
+.plate__title[data-fit='xs'] {
+  font-size: 1.1875rem;
+}
+
 .plate__meta {
   display: grid;
   margin-top: 0.125rem;
@@ -808,6 +827,11 @@ a {
 .plate__meta > * {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Until the first move the cue to scroll stands at the end of this row: a long place line stops short of it. */
+.finder:not(.has-moved) .plate__meta {
+  padding-right: 4rem;
 }
 
 .plate__retry {
@@ -1468,6 +1492,11 @@ html:not(.dark) .cell img {
   .crumb {
     display: none;
   }
+
+  /* The English keys are longer than the row of a 320 px screen at full size. */
+  :lang(en) .keys .key {
+    font-size: 0.75rem;
+  }
 }
 
 /* ---------------------------------------------------------------- short phones */
@@ -1491,6 +1520,10 @@ html:not(.dark) .cell img {
     font-size: 1.25rem;
   }
 
+  .plate__title[data-fit='xs'] {
+    font-size: 1.125rem;
+  }
+
   .plate__meta {
     font-size: 0.75rem;
   }
@@ -1498,6 +1531,13 @@ html:not(.dark) .cell img {
   .readout {
     bottom: calc(3.125rem + var(--safe-b));
     padding-top: 0.5rem;
+  }
+}
+
+/* The smallest screens: the longest titles go down one more step. (After the rule for short phones, which they are.) */
+@media (max-width: 22.99rem) {
+  .plate__title[data-fit='xs'] {
+    font-size: 1rem;
   }
 }
 
@@ -1523,6 +1563,15 @@ html:not(.dark) .cell img {
     display: none;
   }
 
+  /* The theme in use stands under the logo, in the column beside the photograph. In the row above, its name would
+     reach over a landscape photograph. */
+  .chip {
+    position: absolute;
+    left: 0;
+    top: 2.75rem;
+    max-width: calc(var(--gutter) - 1.75rem);
+  }
+
   .plate {
     left: calc(0.875rem + var(--safe-l));
     right: auto;
@@ -1532,9 +1581,14 @@ html:not(.dark) .cell img {
 
   .plate__title,
   .plate__title[data-fit='m'],
-  .plate__title[data-fit='s'] {
+  .plate__title[data-fit='s'],
+  .plate__title[data-fit='xs'] {
     font-size: 1.125rem;
     line-height: 1.15;
+  }
+
+  .finder:not(.has-moved) .plate__meta {
+    padding-right: 0;
   }
 
   .plate__title > *,
@@ -1560,7 +1614,7 @@ html:not(.dark) .cell img {
     line-height: 1.5;
   }
 
-  /* "senza dati di scatto" is longer than the column beside the photograph: let it wrap. */
+  /* The words that stand for missing shooting data are longer than the column beside the photograph: let them wrap. */
   .readout.is-empty {
     width: 6.5rem;
     white-space: normal;
@@ -1616,6 +1670,18 @@ html:not(.dark) .cell img {
 @keyframes panel-side {
   from {
     transform: translateX(100%);
+  }
+}
+
+/* The narrowest windows that get the desktop layout: with a theme in use the bar is short of room, and the name of
+   the theme takes the place of the word "fotografia", as it does on a phone. */
+@media (min-width: 60rem) and (max-width: 67.99rem) {
+  .hud.has-filter .crumb {
+    display: none;
+  }
+
+  .chip {
+    max-width: 15rem;
   }
 }
 
@@ -1695,10 +1761,15 @@ html:not(.dark) .cell img {
   /* The size comes from the script: the longest word of the title must fit beside the photograph. */
   .plate__title,
   .plate__title[data-fit='m'],
-  .plate__title[data-fit='s'] {
+  .plate__title[data-fit='s'],
+  .plate__title[data-fit='xs'] {
     font-size: var(--title-size, 3rem);
     line-height: 1.02;
     letter-spacing: -0.04em;
+  }
+
+  .finder:not(.has-moved) .plate__meta {
+    padding-right: 0;
   }
 
   .plate__title > * {
@@ -1957,19 +2028,25 @@ html:not(.dark) .cell img {
     padding-right: 0;
   }
 
+  /* The heading stays on one line in any language. The sentence stands beside it while it has a column of a fair
+     width there, and goes under it when it has not (a long heading in a narrow window). */
   .sheet__intro {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
-    justify-content: space-between;
-    gap: 2rem;
+    gap: 0.5rem 2rem;
     padding: 1rem 0 1.5rem;
   }
 
   .sheet__heading {
+    flex: none;
     font-size: clamp(5rem, 9vw, 9rem);
+    white-space: nowrap;
   }
 
   .sheet__stats {
+    flex: 1 1 18rem;
+    margin: 0 0 0 auto;
     text-align: right;
     font-size: 0.9375rem;
   }
@@ -2009,5 +2086,10 @@ html:not(.dark) .cell img {
 
   .hint::after {
     animation: none;
+  }
+
+  /* The loading line still waits before it shows: without the wait it would flash at every visit. */
+  .boot {
+    animation-delay: 0.7s !important;
   }
 }
