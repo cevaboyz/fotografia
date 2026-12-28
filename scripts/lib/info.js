@@ -94,7 +94,7 @@ const SENTENCE =
 // description, where any other line would be its continuation: forms that no description uses.
 const KEEP = [
   /^[^\p{L}#]*(?:nascosta|nascondi(?:la)?|hidden|privat[ao])(?:\s+(?:per|ancora|al momento|finch|fino)\b.*)?[\s.!]*$/iu,
-  /^[^\p{L}#]*(?:riservat[aeio]|privat[aeio]\s*[,;]|aspett(?:a|ate|iamo|o)(?=\s*(?:[,.:;!]|$)|\s+(?:a|prima|ancora)\s))/iu,
+  /^[^\p{L}#]*(?:riservat[aeio]|privat[aeio]\s*[,;]|aspett(?:a|ate|iamo|o)(?=\s*(?:[,.:;!]|$)|\s+(?:a (?:metter|mostrar)|prima|ancora)))/iu,
   /(?<!\p{L})(?:pubblicar\p{L}*|pubblical\p{L}*|pubblicatel\p{L}*|online|non (?:metter|mostrar|condivider)\p{L}*|(?:to|not|don['’]t) publish)(?!\p{L})/iu,
   /(?:chied\p{L}*|aspett\p{L}*|manca|serve|sentire|avere)\s+(?:il\s+|l['’]\s*)?(?:permesso|autorizzazione|consenso|ok)(?!\p{L})/iu,
 ];
@@ -102,7 +102,7 @@ const mustWait = (line) => KEEP.some((form) => form.test(line));
 // The same question for words that stand around the lines, where they would only be a message: here a single word is
 // enough. The first ones are enough even in the title of the commit, which may be the title of a photograph.
 const WAIT = String.raw`aspett\p{L}*|attend\p{L}*|attes[ao]|privat\p{L}*|riservat\p{L}*|nascost\p{L}*|nascond\p{L}*|segret\p{L}*|bozz[ae]|permess\p{L}*|autorizz\p{L}*|pubblic\p{L}*|online|sospes\p{L}*|embargo|wait|private|hidden|draft|publish\p{L}*|non (?:ancora|subito|adesso|ora|mett\p{L}*|us\p{L}*|mostr\p{L}*|condivid\p{L}*)`;
-const MAYBE = String.raw`non|no|mai|ancora|prima|dopo|poi|domani|quando|finch[eé]|fino|per (?:ora|me)|solo|sentire|chied\p{L}*|provvisori\p{L}*|rived\p{L}*|controll\p{L}*|conferm\p{L}*|approv\p{L}*|verific\p{L}*|decid\p{L}*|stop|ferm\p{L}*|pausa|concorso|not|don['’]?t|until|after|before|later`;
+const MAYBE = String.raw`non|no|mai|ancora|prima|dopo|poi|domani|finch[eé]|fino|per (?:ora|me)|solo|sentire|chied\p{L}*|provvisori\p{L}*|rived\p{L}*|controll\p{L}*|conferm\p{L}*|approv\p{L}*|verific\p{L}*|decid\p{L}*|stop|ferm\p{L}*|pausa|concorso|not|don['’]?t|until|after|before|later`;
 const word = (list) => new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, 'iu');
 const CAREFUL = word(WAIT);
 const DOUBTFUL = word(`${WAIT}|${MAYBE}`);

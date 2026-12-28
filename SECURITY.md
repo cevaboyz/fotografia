@@ -33,7 +33,8 @@ Per favore non aprire una issue pubblica per un problema di sicurezza.
   reviewers** con il tuo nome. Costa una conferma a ogni cambio della pagina; le foto non ne hanno bisogno.
 - Lo stesso vale nell'altro verso: il repository di arrivo esegue i workflow e gli script che stanno nel `main` di questo,
   con un token che può leggere e scrivere tutto quello che c'è lì. Chi può scrivere qui può quindi arrivare anche agli
-  originali. Prima di unire una modifica a `.github/workflows/` o a `scripts/`, anche di Dependabot, va guardata.
+  originali. Prima di unire una modifica a `.github/workflows/`, a `scripts/` o alle dipendenze va
+  guardata, anche se la propone Dependabot.
 - Le immagini sono servite da GitHub Pages: l'indirizzo IP di chi visita la galleria arriva ai
   server di GitHub, come per qualunque risorsa esterna. Va indicato nell'informativa privacy del sito.
 - La sicurezza del sito personale nel suo insieme (intestazioni HTTP, HTTPS, account dell'hosting)

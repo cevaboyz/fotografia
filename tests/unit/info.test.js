@@ -543,6 +543,7 @@ test('whoever asks to wait is asked, wherever it is written', () => {
     'nascosta tra gli alberi',
     'ancora sotto la neve',
     'aspetta il suo turno',
+    'aspetta a riva',
     'in una piazza pubblica',
     'privata del campanile',
     'fotografata con il permesso del museo',
