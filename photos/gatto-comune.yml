@@ -1,0 +1,26 @@
+# Testi e dati di scatto di questa fotografia.
+# "en" è facoltativo: se manca, la pagina inglese mostra il testo italiano.
+# location: tienila generica (valle, zona), è un sito pubblico.
+# Un testo con i due punti va tra virgolette: it: "Alba: il primo sole".
+title:
+  it: Gatto Comune
+  en: ""
+alt:
+  it: fotografia di test
+  en: ""
+caption:
+  it: ""
+  en: ""
+location: wikipedia
+tags:
+  - animali
+  - gatto
+featured: false
+exif:
+  camera: Sony DSLR-A230
+  focal_length: 120
+  focal_length_35: 180
+  aperture: 5.6
+  exposure_time: 0.005
+  iso: 100
+  taken_at: 2010-12-18T11:54:39
