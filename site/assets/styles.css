@@ -1040,6 +1040,15 @@ body.is-booting .boot {
   display: grid;
 }
 
+/* By day the page opens on a light table: its muted ink, as on the contact sheet, and not the shade of the finder. */
+html.is-table .boot {
+  color: #4f534d;
+}
+
+html.is-table body.is-booting .ambient {
+  display: none;
+}
+
 /* Without scripts nothing is on its way: the page says so in its own words (see .noscript). */
 html.no-js .boot {
   display: none;
@@ -1457,6 +1466,10 @@ html:not(.dark) .sheet {
   cursor: zoom-in;
 }
 
+.cell picture {
+  display: block;
+}
+
 .cell img {
   display: block;
   width: 100%;
@@ -1581,6 +1594,17 @@ html:not(.dark) .cell img {
   .sheet__top .crumb,
   .hud.has-filter .crumb {
     display: none;
+  }
+}
+
+/* With the text much enlarged the keys of the contact sheet go to a second line instead of off the screen. The row then
+   scrolls away with the page: standing still it would cover too much of it. */
+@media (max-width: 19rem) {
+  .sheet__top {
+    position: static;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--bar);
   }
 }
 
@@ -2237,8 +2261,10 @@ html:not(.dark) .cell img {
 
   .sheet__stats {
     flex: 1 1 18rem;
+    max-width: 38rem;
     margin: 0 0 0 auto;
     text-align: right;
+    text-wrap: pretty;
     font-size: 0.9375rem;
   }
 
@@ -2263,11 +2289,10 @@ html:not(.dark) .cell img {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    /* None at all, not a very short one: a short one would give a transition to every property of every element,
-       and a size the script reads right after a change would still be the old one. */
+    /* None at all, not very short ones. A short transition would be given to every property of every element, and a size
+       the script reads right after a change would still be the old one. A short entrance still has a first moment, in
+       which what comes in is out of its place, and a busy device can take some frames to get past it. */
+    animation: none !important;
     transition: none !important;
   }
 
@@ -2277,6 +2302,6 @@ html:not(.dark) .cell img {
 
   /* The loading line still waits before it shows: without the wait it would flash at every visit. */
   .boot {
-    animation-delay: 0.7s !important;
+    animation: boot-in 0.01ms 0.7s both !important;
   }
 }

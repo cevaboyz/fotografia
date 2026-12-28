@@ -9,15 +9,17 @@ photos/*.jpg + *.yml ──► GitHub Actions ──► GitHub Pages   immagini 
                               │
                               └──────────► sito personale  /fotografia/  (scheletro, nessuna immagine)
 
-visitatore ──► /fotografia/ ──► legge manifest.json da GitHub Pages ──► mostra mirino e provini
+visitatore ──► /fotografia/ ──► legge manifest.json da GitHub Pages ──► mostra provini e mirino
 ```
 
-- La galleria si guarda come dal mirino di una fotocamera: una fotografia per schermata, lo strumento
+- La galleria si apre sui provini, con tutte le foto in una pagina e i filtri per tema. Quella che si
+  sceglie si guarda come dal mirino di una fotocamera: una fotografia per schermata, lo strumento
   intorno e mai sopra la foto. Si scorre con il dito, la rotella o le frecce; la scala sul bordo fa
   correre lungo la serie. Ogni foto diventa nitida quando si ferma.
-- `[dati]` apre i dati di scatto con angolo di campo, apertura e istogramma; `[provini]` mostra tutte
-  le foto in una pagina, con i filtri per tema; `[solo foto]` toglie lo strumento.
-- All'arrivo un piccolo riquadro spiega i gesti e se ne va al primo di essi; `[?]` lo riporta.
+- `[dati]` apre i dati di scatto con angolo di campo, apertura e istogramma; `[provini]` torna a tutte
+  le foto; `[solo foto]` toglie lo strumento.
+- La prima volta che si vede il mirino un piccolo riquadro spiega i gesti e se ne va al primo di essi;
+  `[?]` lo riporta.
 - Link diretto a ogni foto, italiano e inglese, tastiera, mirino sempre scuro e provini che seguono
   il tema giorno/notte del sito.
 - Le immagini pubblicate non contengono metadati: i dati di scatto stanno in un file di testo accanto a ogni foto.
