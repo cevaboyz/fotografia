@@ -1599,7 +1599,7 @@ html:not(.dark) .cell img {
 
 /* With the text much enlarged the keys of the contact sheet go to a second line instead of off the screen. The row then
    scrolls away with the page: standing still it would cover too much of it. */
-@media (max-width: 18.5rem) {
+@media (max-width: 19rem) {
   .sheet__top {
     position: static;
     flex-wrap: wrap;
@@ -2295,6 +2295,12 @@ html:not(.dark) .cell img {
     /* None at all, not a very short one: a short one would give a transition to every property of every element,
        and a size the script reads right after a change would still be the old one. */
     transition: none !important;
+  }
+
+  /* Nor here: until the browser gives the animation a start, which on a busy device takes some frames, the words would
+     be out of their place, over what is under them. */
+  .roll__cur {
+    animation: none;
   }
 
   .photo img {

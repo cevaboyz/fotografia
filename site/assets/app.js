@@ -1978,11 +1978,13 @@ function bind() {
     { capture: true, passive: true },
   );
   // A double click on the contact sheet chooses a photograph with its first press. The second lands on what has just
-  // come up under it, the photograph or a key, and is not meant for that: nor does it put the legend away.
+  // come up under it, the photograph or a key, and is not meant for that: nor does it put the legend away. (On the
+  // photograph, not on a key over it, any press so soon counts as the second: not every browser numbers them.)
   el.finder.addEventListener(
     'click',
     (event) => {
-      if (!justClosed() || !(event.detail > 1 || event.target.closest('.photo'))) return;
+      const second = event.detail > 1 || (event.target.closest('.photo') && !event.target.closest('button'));
+      if (!justClosed() || !second) return;
       event.stopPropagation();
       event.preventDefault();
     },

@@ -788,6 +788,8 @@ test.describe('layout and gestures', () => {
         await page.goto(`${PAGES_URL}${lang}?${id}#foto=${id}`);
         await ready(page);
         await expect(legend(page)).toBeVisible();
+        // Without motion the words are in their place at once: there is no entrance they could be caught in halfway.
+        expect(await title(page).evaluate((words) => words.getAnimations().length)).toBe(0);
         for (const [width, height] of screens) {
           await page.setViewportSize({ width, height }); // it stays open while the screen changes under it
           await page.evaluate(
@@ -1043,15 +1045,18 @@ test.describe('layout and gestures', () => {
   });
 
   test('with the text much enlarged the keys of the contact sheet stay on the screen, in both languages', async ({ page }) => {
-    // What a page 240 pixels wide shows is what a common phone shows with everything half as big again.
-    await page.setViewportSize({ width: 240, height: 560 });
-    for (const path of ['', 'en/']) {
-      await page.goto(`${PAGES_URL}${path}`);
-      await onSheet(page);
-      expect(await sheet(page).evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
-      const last = await page.locator('[data-close-sheet]').boundingBox();
-      expect(last.x).toBeGreaterThanOrEqual(0);
-      expect(last.x + last.width).toBeLessThanOrEqual(240);
+    // What a page 240 pixels wide shows is what a common phone shows with everything half as big again; 300 is where the
+    // keys only just stop fitting on one line.
+    for (const width of [240, 300, 320]) {
+      await page.setViewportSize({ width, height: 560 });
+      for (const path of ['', 'en/']) {
+        await page.goto(`${PAGES_URL}${path}?${width}`);
+        await onSheet(page);
+        expect(await sheet(page).evaluate((node) => node.scrollWidth - node.clientWidth), `${path} ${width}`).toBe(0);
+        const last = await page.locator('[data-close-sheet]').boundingBox();
+        expect(last.x).toBeGreaterThanOrEqual(0);
+        expect(last.x + last.width).toBeLessThanOrEqual(width);
+      }
     }
   });
 
@@ -1304,6 +1309,22 @@ test.describe('failure modes', () => {
     await expect(notice).toBeHidden({ timeout: 15000 });
     await expect.poll(async () => (await frameInView(page)).sharp).toBe(true);
     await expect(page.locator('[data-finder]')).not.toHaveClass(/is-clean/); // the key is not the photograph
+  });
+
+  test('the key to ask again works at once on a photograph chosen from the sheet', async ({ page }) => {
+    // Without the animated passage: the key is there as soon as the sheet has closed.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    let fail = true;
+    await page.route(/\/media\/bosco-quadrato\/.*-(?!480\.)\d+\.[^/]+$/, (route) => (fail ? route.abort() : route.continue()));
+    await page.goto(`${PAGES_URL}#foto=bosco-quadrato`);
+    const notice = frames(page).nth(1).locator('.photo__missing');
+    await expect(notice).toBeVisible({ timeout: 15000 });
+    await key(page, 'open-sheet').click();
+    fail = false;
+    await cells(page).nth(1).locator('button').click();
+    await notice.locator('button').click();
+    await expect(notice).toBeHidden({ timeout: 15000 });
+    await expect.poll(async () => (await frameInView(page)).sharp).toBe(true);
   });
 
   test('thumbnails that do not arrive never show a broken image, and come back when asked again', async ({ page }) => {
