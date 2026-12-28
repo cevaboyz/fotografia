@@ -99,8 +99,8 @@ browser", la galleria online non funziona in un browser: è il segnale per annul
 - I test automatici usano Chromium, anche emulando un telefono. Safari e Firefox non ne fanno parte.
 - Durante il passaggio animato tra mirino e provini (meno di mezzo secondo) la pagina non sente
   tocchi e clic: lo fanno le transizioni di vista del browser. La tastiera funziona anche lì.
-- Le descrizioni delle fotografie (`alt`) sono solo in italiano finché nei file `.yml` non si
-  aggiunge `alt.en`.
+- Una foto il cui file `.yml` non ha `alt.en` porta nella pagina inglese la descrizione italiana
+  (marcata come italiano). Le foto pubblicate finora le hanno entrambe.
 - Senza JavaScript la galleria non mostra fotografie (c'è un messaggio). Le immagini non sono
   nell'HTML, quindi i motori di ricerca le indicizzano meno bene di una pagina statica.
 - Se GitHub Pages non risponde, la pagina mostra un messaggio con un pulsante per riprovare.
