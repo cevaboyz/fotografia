@@ -788,8 +788,8 @@ test.describe('layout and gestures', () => {
         await page.goto(`${PAGES_URL}${lang}?${id}#foto=${id}`);
         await ready(page);
         await expect(legend(page)).toBeVisible();
-        // Without motion the words are in their place at once: there is no entrance they could be caught in halfway.
-        expect(await title(page).evaluate((words) => words.getAnimations().length)).toBe(0);
+        // Without motion everything is in its place at once: there is no entrance it could be caught in halfway.
+        expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
         for (const [width, height] of screens) {
           await page.setViewportSize({ width, height }); // it stays open while the screen changes under it
           await page.evaluate(

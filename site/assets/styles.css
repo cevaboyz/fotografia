@@ -2289,18 +2289,11 @@ html:not(.dark) .cell img {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    /* None at all, not a very short one: a short one would give a transition to every property of every element,
-       and a size the script reads right after a change would still be the old one. */
+    /* None at all, not very short ones. A short transition would be given to every property of every element, and a size
+       the script reads right after a change would still be the old one. A short entrance still has a first moment, in
+       which what comes in is out of its place, and a busy device can take some frames to get past it. */
+    animation: none !important;
     transition: none !important;
-  }
-
-  /* Nor here: until the browser gives the animation a start, which on a busy device takes some frames, the words would
-     be out of their place, over what is under them. */
-  .roll__cur {
-    animation: none;
   }
 
   .photo img {
@@ -2309,6 +2302,6 @@ html:not(.dark) .cell img {
 
   /* The loading line still waits before it shows: without the wait it would flash at every visit. */
   .boot {
-    animation-delay: 0.7s !important;
+    animation: boot-in 0.01ms 0.7s both !important;
   }
 }
